@@ -14,7 +14,7 @@ export function ViewToggle({ view }: { view: AppView }) {
     <nav
       aria-label="Switch view"
       className={cn(
-        "z-20 border-b border-border/60 bg-background/90 backdrop-blur-lg",
+        "sticky top-[3.75rem] z-20 border-b border-border/60 bg-background/80 backdrop-blur-xl backdrop-saturate-150",
         view === "demo" && "min-[1200px]:hidden",
       )}
     >

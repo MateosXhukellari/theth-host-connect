@@ -12,7 +12,7 @@ export function LanguagePicker({
 }) {
   const id = useId();
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-card">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-card">
       <label htmlFor={id} className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent">
           <Languages className="size-4.5 text-primary" aria-hidden="true" />

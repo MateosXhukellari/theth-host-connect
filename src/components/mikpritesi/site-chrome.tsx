@@ -48,7 +48,7 @@ export function SiteHeader() {
           }}
           aria-current={demo.active ? "true" : undefined}
           className={cn(
-            "hidden min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring min-[1200px]:inline-flex",
+            "hidden min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium shadow-sm focus-visible:outline-2 focus-visible:outline-ring min-[1200px]:inline-flex",
             demo.active
               ? "border-primary bg-primary text-primary-foreground shadow-sm hover:bg-primary-deep"
               : "border-border hover:border-stone hover:bg-accent",
