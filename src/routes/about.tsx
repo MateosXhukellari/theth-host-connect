@@ -33,13 +33,13 @@ function Option({
   children: ReactNode;
 }) {
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 rounded-2xl border border-border bg-card p-4 shadow-card">
-      <span className="flex size-11 items-center justify-center rounded-full bg-accent text-primary [&_svg]:size-5">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 rounded-2xl border border-border bg-card p-5 shadow-card transition-shadow duration-200 hover:shadow-lg">
+      <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary [&_svg]:size-5">
         {icon}
       </span>
       <div className="min-w-0">
         <h3 className="text-lg font-semibold">{title}</h3>
-        <p className="mt-1 text-muted-foreground">{children}</p>
+        <p className="mt-1 leading-relaxed text-muted-foreground">{children}</p>
       </div>
     </li>
   );
@@ -47,7 +47,7 @@ function Option({
 
 function About() {
   return (
-    <main className="mx-auto max-w-xl space-y-8 px-4 py-6">
+    <main className="mx-auto max-w-xl space-y-10 px-4 py-8">
       <Link
         to="/"
         className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline"

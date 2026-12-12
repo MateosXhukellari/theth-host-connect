@@ -19,10 +19,10 @@ function useDemoMode() {
 export function SiteHeader() {
   const demo = useDemoMode();
   return (
-    <header className="border-b border-border bg-card">
+    <header className="sticky top-0 z-30 border-b border-border/60 bg-card/80 backdrop-blur-xl backdrop-saturate-150">
       <div
         className={cn(
-          "mx-auto flex max-w-xl items-center gap-3 px-4 py-3",
+          "mx-auto flex max-w-xl items-center gap-3 px-4 py-3.5",
           demo.active && "min-[1200px]:max-w-[62rem]",
         )}
       >
@@ -32,10 +32,10 @@ export function SiteHeader() {
         >
           <BrandMark className="shrink-0" />
           <span className="min-w-0">
-            <span className="block truncate font-display text-xl leading-tight font-semibold">
+            <span className="block truncate font-display text-xl leading-tight font-semibold tracking-tight">
               Mikpritësi
             </span>
-            <span className="block truncate text-sm text-muted-foreground">
+            <span className="block truncate text-[0.8rem] text-muted-foreground">
               Your host gets you there
             </span>
           </span>
@@ -50,8 +50,8 @@ export function SiteHeader() {
           className={cn(
             "hidden min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring min-[1200px]:inline-flex",
             demo.active
-              ? "border-primary bg-primary text-primary-foreground hover:bg-primary-deep"
-              : "border-border hover:bg-accent",
+              ? "border-primary bg-primary text-primary-foreground shadow-sm hover:bg-primary-deep"
+              : "border-border hover:border-stone hover:bg-accent",
           )}
         >
           <Columns2 className="size-4" aria-hidden="true" />
@@ -59,10 +59,10 @@ export function SiteHeader() {
         </Link>
         <Link
           to="/about"
-          className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-          activeProps={{ className: "bg-accent" }}
+          className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-border px-4 text-sm font-medium hover:border-stone hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+          activeProps={{ className: "bg-accent border-stone" }}
         >
-          About / Pilot
+          About
         </Link>
       </div>
     </header>
@@ -71,20 +71,29 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   return (
-    <footer className="mt-12 border-t border-border bg-secondary">
-      <div className="mx-auto max-w-xl space-y-3 px-4 py-8 text-sm">
-        <p lang="sq" className="font-display text-base leading-snug text-foreground">
-          Nuk po ndërtojmë një Uber për fshatin. Po e ndihmojmë mikpritësin ta presë mysafirin që në
-          ndalesën e autobusit.
-        </p>
-        <p className="text-muted-foreground">
-          Buildathon demo. Every guesthouse, person and price shown here is made-up demo data.{" "}
-          <Link to="/about" className="font-medium text-primary underline underline-offset-4">
-            About the pilot
-          </Link>
-        </p>
-        <div className="text-muted-foreground">
-          <ResetDemo variant="link" />
+    <footer className="mt-16 border-t border-border bg-secondary">
+      <div className="mx-auto max-w-xl px-4 py-10 text-sm">
+        <div className="flex items-start gap-3">
+          <BrandMark className="mt-0.5 size-8 shrink-0 opacity-70" />
+          <p lang="sq" className="font-display text-base leading-snug text-foreground">
+            Nuk po ndërtojmë një Uber për fshatin. Po e ndihmojmë mikpritësin ta presë mysafirin
+            që në ndalesën e autobusit.
+          </p>
+        </div>
+        <div className="mt-5 h-px bg-border" />
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-muted-foreground">
+            Demo data only.{" "}
+            <Link
+              to="/about"
+              className="font-medium text-primary underline underline-offset-4 hover:text-primary-deep"
+            >
+              About the pilot
+            </Link>
+          </p>
+          <div className="text-muted-foreground">
+            <ResetDemo variant="link" />
+          </div>
         </div>
       </div>
     </footer>

@@ -8,15 +8,13 @@ import {
   Footprints,
   MapPin,
   RotateCcw,
-  TriangleAlert,
   UserRound,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { usePickupRealtime } from "@/hooks/use-pickup-realtime";
 import { pickupRequestQuery } from "@/lib/pickup-queries";
-import { responderAt, TIER_LABELS } from "@/lib/ladder";
 import {
   arrivalParts,
   langAttrs,
@@ -28,10 +26,8 @@ import {
 
 import { DemoBadge } from "./brand";
 import { CancelPickup } from "./cancel-pickup";
-import { Timeline } from "./timeline";
 import { WaitingCard, WalkingRoute } from "./waiting-card";
 import { ARRIVAL_CLASS, useArrivals } from "@/hooks/use-arrivals";
-import { scrollViewToTop } from "@/lib/scroll";
 import { cn } from "@/lib/utils";
 
 function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
@@ -78,40 +74,21 @@ function HostMessage({ request, title }: { request: PickupRequest; title: string
 
 function ConfirmationCard({ request }: { request: PickupRequest }) {
   const option = request.replyOption ?? "host";
-  const responder = responderAt(request.tier, request);
-  const own = request.guesthouse.hostName;
-  const base = priceLabel(option, request.priceLek);
-  // A neighbouring guesthouse stepping in is not "your host" in the price wording.
-  const price =
-    request.tier === 2
-      ? {
-          main: base.main,
-          detail:
-            request.priceLek === null
-              ? "The neighbouring guesthouse is not charging for this pickup."
-              : "Agreed with the neighbouring guesthouse.",
-        }
-      : base;
+  const price = priceLabel(option, request.priceLek);
   return (
     <section
       aria-labelledby="confirmed-heading"
-      className="rounded-2xl border-2 border-primary bg-card p-4 shadow-card"
+      className="rounded-2xl border-2 border-primary bg-card p-5 shadow-lg"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <CheckCircle2 className="size-7 shrink-0 text-primary" aria-hidden="true" />
+        <div className="flex size-9 items-center justify-center rounded-full bg-primary/10">
+          <CheckCircle2 className="size-6 shrink-0 text-primary" aria-hidden="true" />
+        </div>
         <h1 id="confirmed-heading" className="text-2xl font-semibold">
           Your pickup is confirmed
         </h1>
         <DemoBadge />
       </div>
-      <p className="mt-2 flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-primary px-3 py-1 text-sm font-bold text-primary-foreground">
-          Option {request.tier} of 3
-        </span>
-        <span className="text-sm font-medium text-muted-foreground">
-          {TIER_LABELS[request.tier].en}
-        </span>
-      </p>
       <dl className="mt-2 divide-y divide-border">
         <Row icon={<MapPin />} label="Meeting point">
           <span {...langAttrs(request.touristLang)} className="block">
@@ -122,29 +99,13 @@ function ConfirmationCard({ request }: { request: PickupRequest }) {
           {request.pickupTime}
         </Row>
         <Row icon={<UserRound />} label="Who is coming">
-          {request.tier === 1 &&
-            (option === "host" ? `Your host, ${own}` : REPLY_LABELS[option].en)}
-          {request.tier === 1 && option !== "host" && (
+          {option === "host"
+            ? `Your host, ${request.guesthouse.hostName}`
+            : REPLY_LABELS[option].en}
+          {option !== "host" && (
             <span className="block text-sm font-normal text-muted-foreground">
-              Arranged by your host, {own}
+              Arranged by your host, {request.guesthouse.hostName}
             </span>
-          )}
-          {request.tier === 2 && (
-            <>
-              {responder.name}
-              {responder.place ? ` from ${responder.place}` : ""}
-              <span className="block text-sm font-normal text-muted-foreground">
-                Neighbouring guesthouse, stepping in for your host {own}
-              </span>
-            </>
-          )}
-          {request.tier === 3 && (
-            <>
-              {responder.name}, licensed local driver
-              <span className="block text-sm font-normal text-muted-foreground">
-                Fixed price, stepping in after the first two options
-              </span>
-            </>
           )}
         </Row>
         <Row icon={<Car />} label="Vehicle">
@@ -163,7 +124,7 @@ function ConfirmationCard({ request }: { request: PickupRequest }) {
           <span className="block text-sm font-normal text-muted-foreground">{price.detail}</span>
         </Row>
       </dl>
-      <HostMessage request={request} title={`Message from ${responder.name}`} />
+      <HostMessage request={request} title={`Message from ${request.guesthouse.hostName}`} />
     </section>
   );
 }
@@ -190,45 +151,6 @@ function FallbackCard({ request }: { request: PickupRequest }) {
         <WalkingRoute request={request} />
       </div>
       <HostMessage request={request} title={`${guesthouse.hostName}'s suggestion`} />
-    </section>
-  );
-}
-
-/** All three options failed. Say so plainly: nobody is coming, and here is what to do now. */
-function UnconfirmedCard({ request }: { request: PickupRequest }) {
-  const { guesthouse } = request;
-  return (
-    <section
-      aria-labelledby="unconfirmed-heading"
-      className="space-y-4 rounded-2xl border-2 border-destructive bg-card p-4 shadow-card"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <TriangleAlert className="size-7 shrink-0 text-destructive" aria-hidden="true" />
-        <h1 id="unconfirmed-heading" className="text-2xl font-semibold">
-          Unconfirmed: no pickup is arranged
-        </h1>
-        <DemoBadge />
-      </div>
-      <p>
-        All three options were tried and nobody can come.{" "}
-        <strong>Nobody will be waiting for you at the bus stop.</strong>
-      </p>
-      <div className="space-y-2">
-        <h2 className="text-lg font-semibold">What to do now</h2>
-        <div className="rounded-xl bg-secondary p-4 text-secondary-foreground">
-          <p className="flex flex-wrap items-center gap-2 font-semibold">
-            Your guesthouse contact <DemoBadge />
-          </p>
-          <p className="mt-1">
-            {guesthouse.hostName} at {guesthouse.name}. Ask for the guesthouse by name at the bus
-            stop; people in the village know the bujtinas. This demo holds no phone numbers: in the
-            pilot, your guesthouse's number appears here.
-          </p>
-        </div>
-        <div className="rounded-xl bg-accent p-4 text-accent-foreground">
-          <WalkingRoute request={request} />
-        </div>
-      </div>
     </section>
   );
 }
@@ -267,16 +189,9 @@ export function StatusScreen({ requestId, onReset }: { requestId: string; onRese
   });
 
   // The host's answer landing (confirmed or declined) is highlighted for a moment.
-  // Whatever the other side just did is highlighted for a moment: an answer, a move to the
-  // next option, or the honest "unconfirmed" ending. The tourist's own cancel is not.
-  const stage = request ? `${request.status}:${request.tier}` : "";
-  const landed = useArrivals(request ? [stage] : []);
-  const pulse = request !== null && request.status !== "cancelled" && landed.has(stage);
-  // Each new status starts at the top, so the change is never below the fold.
-  const top = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scrollViewToTop(top.current);
-  }, [stage]);
+  const answer = request?.status === "confirmed" || request?.status === "declined";
+  const landed = useArrivals(request ? [request.status] : []);
+  const pulse = answer && request !== null && landed.has(request.status);
 
   if (!request) {
     return (
@@ -293,13 +208,17 @@ export function StatusScreen({ requestId, onReset }: { requestId: string; onRese
   const arrival = arrivalParts(request.arrivalAt, "en");
 
   return (
-    <div ref={top} className="space-y-5" aria-live="polite">
-      <div className={cn("space-y-5 rounded-2xl", pulse && ARRIVAL_CLASS)}>
-        {request.status === "waiting" && <WaitingCard request={request} />}
-        {request.status === "confirmed" && <ConfirmationCard request={request} />}
-        {request.status === "declined" && <FallbackCard request={request} />}
-        {request.status === "unconfirmed" && <UnconfirmedCard request={request} />}
-      </div>
+    <div className="space-y-5" aria-live="polite">
+      {request.status === "waiting" && <WaitingCard request={request} />}
+      {answer && (
+        <div className={cn("rounded-2xl", pulse && ARRIVAL_CLASS)}>
+          {request.status === "confirmed" ? (
+            <ConfirmationCard request={request} />
+          ) : (
+            <FallbackCard request={request} />
+          )}
+        </div>
+      )}
       {request.status === "cancelled" && <CancelledCard request={request} />}
 
       <section
@@ -331,8 +250,6 @@ export function StatusScreen({ requestId, onReset }: { requestId: string; onRese
           </p>
         </div>
       </section>
-
-      <Timeline request={request} />
 
       {(request.status === "waiting" || request.status === "confirmed") && (
         <CancelPickup request={request} />

@@ -103,8 +103,16 @@ export function RequestForm({
       </button>
 
       <div>
-        <p className="text-sm font-semibold tracking-wide text-primary uppercase">Step 2 of 2</p>
-        <h1 id="form-heading" className="mt-1 text-2xl font-semibold">
+        <div className="mb-3 flex items-center gap-2">
+          <span className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+            2
+          </span>
+          <div className="h-0.5 flex-1 rounded-full bg-primary/20">
+            <div className="h-full w-1/2 rounded-full bg-primary" />
+          </div>
+          <span className="text-xs font-medium text-muted-foreground">Step 2 of 2</span>
+        </div>
+        <h1 id="form-heading" className="text-2xl font-semibold">
           Tell {guesthouse.hostName} when you arrive
         </h1>
         <p className="mt-1 flex flex-wrap items-center gap-2 text-muted-foreground">
@@ -115,7 +123,7 @@ export function RequestForm({
 
       <form
         onSubmit={submit}
-        className="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-card"
+        className="space-y-5 rounded-2xl border border-border bg-card p-5 shadow-lg"
       >
         <div className="space-y-2">
           <Label htmlFor={`${ids}-point`} className="text-base">

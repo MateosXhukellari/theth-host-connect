@@ -5,7 +5,7 @@ import type { AppView } from "@/lib/pickup";
 import { cn } from "@/lib/utils";
 
 const tab =
-  "flex min-h-12 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring";
+  "flex min-h-12 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-ring";
 
 /** In demo mode the wide layout shows both sides, so the toggle is only needed on narrow screens. */
 export function ViewToggle({ view }: { view: AppView }) {
@@ -14,12 +14,12 @@ export function ViewToggle({ view }: { view: AppView }) {
     <nav
       aria-label="Switch view"
       className={cn(
-        "sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm",
+        "z-20 border-b border-border/60 bg-background/90 backdrop-blur-lg",
         view === "demo" && "min-[1200px]:hidden",
       )}
     >
-      <div className="mx-auto max-w-xl px-4 py-2">
-        <div className="grid grid-cols-2 gap-1 rounded-full bg-secondary p-1">
+      <div className="mx-auto max-w-xl px-4 py-2.5">
+        <div className="grid grid-cols-2 gap-1 rounded-full bg-secondary p-1 shadow-inner">
           <Link
             from="/"
             to="/"
@@ -28,8 +28,8 @@ export function ViewToggle({ view }: { view: AppView }) {
             className={cn(
               tab,
               tourist
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-secondary-foreground hover:bg-accent",
+                ? "bg-primary text-primary-foreground shadow-md"
+                : "text-secondary-foreground hover:bg-accent/60",
             )}
           >
             <Backpack className="size-4" aria-hidden="true" />
@@ -43,8 +43,8 @@ export function ViewToggle({ view }: { view: AppView }) {
             className={cn(
               tab,
               view === "host"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-secondary-foreground hover:bg-accent",
+                ? "bg-primary text-primary-foreground shadow-md"
+                : "text-secondary-foreground hover:bg-accent/60",
             )}
           >
             <Home className="size-4" aria-hidden="true" />

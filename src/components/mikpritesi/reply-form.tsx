@@ -7,19 +7,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { replyLabelSq, replyOptionsAt } from "@/lib/ladder";
 import {
   appendTranscript,
   arrivalParts,
   DEFAULT_ARRIVAL_POINT,
   pickupBeforeArrival,
+  REPLY_LABELS,
+  REPLY_OPTIONS,
   type PickupRequest,
   type ReplyOption,
 } from "@/lib/pickup";
 import { sendHostReply } from "@/lib/pickup.functions";
 import { cn } from "@/lib/utils";
 
-import { DemoBadge } from "./brand";
 import { VoiceNote } from "./voice-note";
 
 const ICONS: Record<ReplyOption, ReactNode> = {
@@ -54,10 +54,8 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
   const [option, setOption] = useState<ReplyOption | null>(null);
   const [meetingPoint, setMeetingPoint] = useState(hostArrivalPoint(request.arrivalPoint));
   const [pickupTime, setPickupTime] = useState(arrivalParts(request.arrivalAt, "sq").time);
-  // The licensed driver answers with their own vehicle and a fixed, known price.
-  const fixed = request.tier === 3 ? request.driver : null;
-  const [vehicle, setVehicle] = useState(fixed?.vehicle ?? "");
-  const [price, setPrice] = useState(fixed ? String(fixed.priceLek) : "");
+  const [vehicle, setVehicle] = useState("");
+  const [price, setPrice] = useState("");
   const [reply, setReply] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [earlyConfirmed, setEarlyConfirmed] = useState(false);
@@ -81,26 +79,24 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
       <div className="space-y-3">
         <p className="text-lg font-semibold">Kush e merr mysafirin?</p>
         <div className="grid gap-3">
-          {replyOptionsAt(request.tier).map((value) => (
+          {REPLY_OPTIONS.map((value) => (
             <button
               key={value}
               type="button"
               onClick={() => setOption(value)}
               className={cn(
-                "grid min-h-18 grid-cols-[auto_minmax(0,1fr)] items-center gap-4 rounded-2xl border-2 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-7",
+                "grid min-h-18 grid-cols-[auto_minmax(0,1fr)] items-center gap-4 rounded-2xl border-2 px-4 py-3 text-left transition-all duration-200 focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-7",
                 value === "cannot"
-                  ? "border-border bg-secondary text-secondary-foreground hover:border-stone"
-                  : "border-primary bg-primary text-primary-foreground hover:bg-primary-deep",
+                  ? "border-border bg-secondary text-secondary-foreground hover:border-stone hover:shadow-sm"
+                  : "border-primary bg-primary text-primary-foreground shadow-md hover:bg-primary-deep hover:shadow-lg",
               )}
             >
               <span aria-hidden="true">{ICONS[value]}</span>
               <span className="min-w-0">
                 <span className="block text-xl leading-tight font-bold">
-                  {replyLabelSq(value, request.tier).sq}
+                  {REPLY_LABELS[value].sq}
                 </span>
-                <span className="block text-sm opacity-85">
-                  {replyLabelSq(value, request.tier).sqHint}
-                </span>
+                <span className="block text-sm opacity-85">{REPLY_LABELS[value].sqHint}</span>
               </span>
             </button>
           ))}
@@ -133,7 +129,6 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
     mutation.mutate({
       data: {
         requestId: request.id,
-        tier: request.tier,
         option,
         meetingPoint: meetingPoint.trim(),
         pickupTime,
@@ -149,7 +144,7 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl bg-accent p-3 text-accent-foreground">
         <div className="min-w-0">
           <p className="text-sm">Përgjigjja juaj</p>
-          <p className="text-xl leading-tight font-bold">{replyLabelSq(option, request.tier).sq}</p>
+          <p className="text-xl leading-tight font-bold">{REPLY_LABELS[option].sq}</p>
           {option === "neighbour" && (
             <p className="text-sm">Vetëm ndarje shpenzimesh, aty ku lejohet.</p>
           )}
@@ -198,11 +193,7 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
             </div>
             <div className="space-y-2">
               <Label htmlFor={`${ids}-price`} className="text-base">
-                {fixed
-                  ? "Çmimi i caktuar (lekë)"
-                  : option === "neighbour"
-                    ? "Pjesa e shpenzimeve (lekë)"
-                    : "Çmimi (lekë)"}
+                {option === "neighbour" ? "Pjesa e shpenzimeve (lekë)" : "Çmimi (lekë)"}
               </Label>
               <Input
                 id={`${ids}-price`}
@@ -210,11 +201,9 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
                 pattern="[0-9]*"
                 value={price}
                 onChange={(event) => setPrice(event.target.value)}
-                readOnly={fixed !== null}
                 placeholder="Sipas dëshirës"
                 className="h-14 text-lg"
               />
-              {fixed && <DemoBadge lang="sq" />}
             </div>
           </div>
           <div className="space-y-2">
@@ -245,7 +234,7 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
 
       <div className="space-y-2">
         <Label htmlFor={`${ids}-reply`} className="text-base">
-          {cannot ? "Arsyeja ose këshilla juaj" : "Mesazhi juaj për mysafirin"}
+          {cannot ? "Këshilla juaj për mysafirin" : "Mesazhi juaj për mysafirin"}
         </Label>
         <Textarea
           id={`${ids}-reply`}
@@ -255,7 +244,7 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
           rows={4}
           placeholder={
             cannot
-              ? "Sipas dëshirës. P.sh. pse nuk mundeni, ose si të vijë në këmbë."
+              ? "P.sh. si të vijë në këmbë ose kë të pyesë."
               : "Shkruani ose flisni shqip, me fjalët tuaja. Ne e përkthejmë për mysafirin."
           }
           className="text-lg"
@@ -289,7 +278,7 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
 
       <Button
         type="submit"
-        className="h-16 w-full rounded-2xl text-xl font-bold"
+        className="h-16 w-full rounded-2xl text-xl font-bold shadow-lg hover:shadow-xl"
         disabled={mutation.isPending}
       >
         {mutation.isPending ? (
