@@ -49,7 +49,8 @@ Common findings:
 ## Mikpritësi architecture
 
 - Pickup data is read with the anonymous read-only client and written only in
-  `src/lib/pickup.server.ts` (service client, zod-validated server functions): the demo has no
+  `src/lib/pickup.server.ts` and `src/lib/ladder.server.ts` (service client, zod-validated server
+  functions): the demo has no
   sign-in, so the tables allow public SELECT and no direct public writes.
 - All AI calls live in `src/lib/pickup.server.ts` and go through `streamResponse` with a strict
   JSON schema: prompts stay on the server and one helper owns error handling.
@@ -64,8 +65,17 @@ Common findings:
 - AI output is validated by the zod output schemas in `src/lib/pickup.ts` before anything is saved.
 - Demo reset reads `DEMO_RESET_PASSCODE` on the server only; with no secret set it refuses.
 - View and active request live in the URL (`?view=`, `?request=`) so two tabs can demo both sides.
-- Status changes are guarded in the UPDATE itself (`.eq`/`.in` on `status`), not by read-then-write:
-  when host and tourist act at once, the second action must lose cleanly.
+- Status and ladder-step changes are planned by the pure functions in `src/lib/ladder.ts`
+  (`planReply`, `planWithdraw`, `planCancel`) and written only by `applyPlan` in
+  `src/lib/ladder.server.ts`, whose UPDATE checks the planned `status` and `tier`: when two people
+  act at once the second must lose cleanly, and the rules stay unit-testable without a database.
+- A request's responder and inbox are derived from `tier` (`responderAt`), never stored: 1 own
+  host, 2 the guesthouse's `backup_guesthouse_id`, 3 the licensed driver.
+- Timeline wording per tourist language is a static table in `ladder.ts`, not an AI call: it must
+  be identical on every render and testable. Only free-text reasons go through the translator.
+- `ReplyForm` is keyed by `tier` so the next responder never inherits the previous answer.
+- The tourist demo frame is listed in the router's `scrollToTopSelectors`: the router otherwise
+  carries a nested scroller's position over to the next page.
 - Time-based rules take `now` as an argument (`arrivalProblem`, `canRemind`) so they are testable;
   components read the clock only through `useNow` or in handlers.
 - Demo mode (`?view=demo`) is CSS-only at the 1200px breakpoint (`min-[1200px]:`): each view is
