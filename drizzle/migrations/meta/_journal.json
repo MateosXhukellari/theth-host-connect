@@ -15,6 +15,13 @@
       "when": 1797072121262,
       "tag": "0001_add_cancel_and_reminder_to_pickup_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797072607348,
+      "tag": "0002_add_tourist_lang_to_pickup_requests",
+      "breakpoints": true
     }
   ]
 }

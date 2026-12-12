@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Inbox,
+  Languages,
   MapPin,
   Users,
 } from "lucide-react";
@@ -16,6 +17,7 @@ import { inboxQuery } from "@/lib/pickup-queries";
 import {
   arrivalParts,
   formatLek,
+  guestSpeaksSq,
   REPLY_LABELS,
   type Guesthouse,
   type PickupRequest,
@@ -99,6 +101,10 @@ function RequestCard({ request }: { request: PickupRequest }) {
         <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
           <Briefcase className="size-6 text-primary" aria-hidden="true" />
           <span>{request.luggage === "large" ? "Valixhe të mëdha" : "Çanta të vogla"}</span>
+        </li>
+        <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+          <Languages className="size-6 text-primary" aria-hidden="true" />
+          <span>{guestSpeaksSq(request.touristLang)}</span>
         </li>
       </ul>
 

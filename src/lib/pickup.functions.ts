@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { createRequestSchema, replySchema } from "./pickup";
+import { createRequestSchema, replySchema, resetSchema } from "./pickup";
 import {
   cancelPickupRequest,
   createPickupRequest,
@@ -39,6 +39,6 @@ export const sendReminder = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ id: z.uuid() }).parse(data))
   .handler(async ({ data }) => remindHost(data.id));
 
-export const resetDemo = createServerFn({ method: "POST" }).handler(async () =>
-  resetDemoRequests(),
-);
+export const resetDemo = createServerFn({ method: "POST" })
+  .inputValidator((data) => resetSchema.parse(data))
+  .handler(async ({ data }) => resetDemoRequests(data.passcode));

@@ -13,8 +13,10 @@ import {
   latestArrival,
   shiftDate,
   tiraneNow,
+  touristLang,
   type Guesthouse,
   type Luggage,
+  type TouristLang,
 } from "@/lib/pickup";
 import { askHost } from "@/lib/pickup.functions";
 import { cn } from "@/lib/utils";
@@ -28,10 +30,12 @@ const LUGGAGE: { value: Luggage; label: string; hint: string }[] = [
 
 export function RequestForm({
   guesthouse,
+  lang,
   onBack,
   onCreated,
 }: {
   guesthouse: Guesthouse;
+  lang: TouristLang;
   onBack: () => void;
   onCreated: (id: string) => void;
 }) {
@@ -82,6 +86,7 @@ export function RequestForm({
         people,
         luggage,
         note: note.trim(),
+        touristLang: lang,
       },
     });
   }
@@ -256,7 +261,8 @@ export function RequestForm({
           )}
         </Button>
         <p className="text-center text-sm text-muted-foreground">
-          We write a short, polite message in Albanian for you and send it to your host.
+          We write a short, polite message in Albanian for you and send it to your host. You see
+          what it says in {touristLang(lang).label}.
         </p>
       </form>
     </section>

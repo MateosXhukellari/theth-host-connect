@@ -5,6 +5,12 @@ import {
   cancelProblem,
   canRemind,
   createRequestSchema,
+  draftOutputSchema,
+  guestSpeaksSq,
+  langAttrs,
+  MAX_DRAFT_CHARS,
+  MAX_TRANSLATION_CHARS,
+  translationOutputSchema,
   FAR_ARRIVAL_MESSAGE,
   PAST_ARRIVAL_MESSAGE,
   pickupBeforeArrival,
@@ -84,6 +90,7 @@ describe("arrival time", () => {
       people: 2,
       luggage: "small",
       note: "",
+      touristLang: "en",
     });
     expect(result.success).toBe(false);
   });
@@ -126,5 +133,58 @@ describe("plan B", () => {
     expect(canRemind(waiting, at(20))).toBe(true);
     expect(canRemind({ ...waiting, remindedAt: "2026-12-12T10:21:00Z" }, at(40))).toBe(false);
     expect(canRemind({ ...waiting, status: "confirmed" }, at(40))).toBe(false);
+  });
+});
+
+describe("tourist language", () => {
+  it("tells the host the guest's language in Albanian", () => {
+    expect(guestSpeaksSq("it")).toBe("Mysafiri flet italisht");
+  });
+
+  it("renders Hebrew right-to-left and the other languages left-to-right", () => {
+    expect(langAttrs("he")).toEqual({ lang: "he", dir: "rtl" });
+    expect(langAttrs("pl").dir).toBe("ltr");
+  });
+
+  it("only accepts the supported languages on a request", () => {
+    const request = {
+      guesthouseId: "a0000000-0000-4000-8000-000000000001",
+      arrivalPoint: "Theth centre bus stop",
+      arrivalAt: "2999-01-01T10:00",
+      people: 2,
+      luggage: "small",
+      note: "",
+    };
+    expect(
+      createRequestSchema.safeParse({ ...request, touristLang: "es" }).error?.issues[0]?.path,
+    ).toEqual(["touristLang"]);
+  });
+});
+
+describe("AI output checks", () => {
+  it("refuses an empty or overlong Albanian draft", () => {
+    expect(draftOutputSchema.safeParse({ albanian: "   ", meaning: "Hello" }).success).toBe(false);
+    expect(
+      draftOutputSchema.safeParse({ albanian: "a".repeat(MAX_DRAFT_CHARS + 1), meaning: "Hello" })
+        .success,
+    ).toBe(false);
+    expect(
+      draftOutputSchema.safeParse({ albanian: "a".repeat(MAX_DRAFT_CHARS), meaning: "Hello" })
+        .success,
+    ).toBe(true);
+  });
+
+  it("refuses an empty or overlong translation and trims a good one", () => {
+    const rest = { meeting_point: "", vehicle: "" };
+    expect(translationOutputSchema.safeParse({ translation: "", ...rest }).success).toBe(false);
+    expect(
+      translationOutputSchema.safeParse({
+        translation: "a".repeat(MAX_TRANSLATION_CHARS + 1),
+        ...rest,
+      }).success,
+    ).toBe(false);
+    expect(translationOutputSchema.parse({ translation: "  Ciao!  ", ...rest }).translation).toBe(
+      "Ciao!",
+    );
   });
 });

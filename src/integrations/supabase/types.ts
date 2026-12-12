@@ -70,6 +70,7 @@ export type Database = {
           request_en: string
           request_sq: string
           status: string
+          tourist_lang: string
           vehicle: string | null
         }
         ComputedFields: never
@@ -94,6 +95,7 @@ export type Database = {
           request_en: string
           request_sq: string
           status?: string
+          tourist_lang?: string
           vehicle?: string | null
         }
         Update: {
@@ -117,6 +119,7 @@ export type Database = {
           request_en?: string
           request_sq?: string
           status?: string
+          tourist_lang?: string
           vehicle?: string | null
         }
         Relationships: [

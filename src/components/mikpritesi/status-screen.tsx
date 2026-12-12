@@ -15,7 +15,14 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { usePickupRealtime } from "@/hooks/use-pickup-realtime";
 import { pickupRequestQuery } from "@/lib/pickup-queries";
-import { arrivalParts, priceLabel, REPLY_LABELS, type PickupRequest } from "@/lib/pickup";
+import {
+  arrivalParts,
+  langAttrs,
+  touristLang,
+  priceLabel,
+  REPLY_LABELS,
+  type PickupRequest,
+} from "@/lib/pickup";
 
 import { DemoBadge } from "./brand";
 import { CancelPickup } from "./cancel-pickup";
@@ -35,11 +42,13 @@ function Row({ icon, label, children }: { icon: ReactNode; label: string; childr
 
 function HostMessage({ request, title }: { request: PickupRequest; title: string }) {
   const [showOriginal, setShowOriginal] = useState(false);
-  if (!request.replyEn) return null;
+  if (!request.replyTranslation) return null;
   return (
     <div className="rounded-xl bg-secondary p-4">
       <p className="text-sm font-semibold text-secondary-foreground">{title}</p>
-      <blockquote className="mt-1 text-base leading-relaxed">“{request.replyEn}”</blockquote>
+      <blockquote {...langAttrs(request.touristLang)} className="mt-1 text-base leading-relaxed">
+        “{request.replyTranslation}”
+      </blockquote>
       <p className="mt-1 text-xs text-muted-foreground">Translated from Albanian</p>
       {showOriginal && request.replySq && (
         <blockquote
@@ -78,7 +87,9 @@ function ConfirmationCard({ request }: { request: PickupRequest }) {
       </div>
       <dl className="mt-2 divide-y divide-border">
         <Row icon={<MapPin />} label="Meeting point">
-          {request.meetingPoint}
+          <span {...langAttrs(request.touristLang)} className="block">
+            {request.meetingPoint}
+          </span>
         </Row>
         <Row icon={<Clock />} label="Pickup time">
           {request.pickupTime}
@@ -94,7 +105,11 @@ function ConfirmationCard({ request }: { request: PickupRequest }) {
           )}
         </Row>
         <Row icon={<Car />} label="Vehicle">
-          {request.vehicle ?? (
+          {request.vehicle ? (
+            <span {...langAttrs(request.touristLang)} className="block">
+              {request.vehicle}
+            </span>
+          ) : (
             <span className="text-base font-normal text-muted-foreground">
               Not specified — look for your host's message below
             </span>
@@ -212,9 +227,11 @@ export function StatusScreen({ requestId, onReset }: { requestId: string; onRese
         </div>
         <div className="rounded-xl bg-secondary p-4">
           <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            English meaning
+            Meaning in {touristLang(request.touristLang).label}
           </p>
-          <p className="mt-1 text-base leading-relaxed">{request.requestEn}</p>
+          <p {...langAttrs(request.touristLang)} className="mt-1 text-base leading-relaxed">
+            {request.requestMeaning}
+          </p>
         </div>
       </section>
 

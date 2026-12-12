@@ -122,10 +122,28 @@ function About() {
         </p>
       </section>
 
+      <section className="space-y-3 rounded-2xl bg-secondary p-5">
+        <h2 className="text-xl font-semibold">Demo limitations</h2>
+        <ul className="list-disc space-y-2 pl-5 leading-relaxed">
+          <li>
+            There is no login. Anyone with the link can use both the tourist and the host view.
+          </li>
+          <li>
+            All data is fictional, and every request, including the tourist's note, is visible to
+            anyone with the link.
+          </li>
+          <li>
+            A real pilot would add host accounts and private requests, so only a guest and their own
+            host can see a request.
+          </li>
+        </ul>
+      </section>
+
       <section className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-card">
         <h2 className="text-xl font-semibold">Before the pitch</h2>
         <p className="leading-relaxed text-muted-foreground">
           Clear the test requests so the host inbox starts empty. The five demo guesthouses stay.
+          You need the demo passcode.
         </p>
         <ResetDemo variant="button" />
       </section>

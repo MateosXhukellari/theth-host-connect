@@ -10,6 +10,47 @@ export type Luggage = z.infer<typeof luggageSchema>;
 export const statusSchema = z.enum(["waiting", "confirmed", "declined", "cancelled"]);
 export type RequestStatus = z.infer<typeof statusSchema>;
 
+/** Languages a tourist can read the AI-produced texts in. The UI chrome stays English. */
+export const TOURIST_LANGS = [
+  { code: "en", label: "English", name: "English", sq: "anglisht", dir: "ltr" },
+  { code: "de", label: "Deutsch", name: "German", sq: "gjermanisht", dir: "ltr" },
+  { code: "it", label: "Italiano", name: "Italian", sq: "italisht", dir: "ltr" },
+  { code: "fr", label: "Français", name: "French", sq: "frëngjisht", dir: "ltr" },
+  { code: "pl", label: "Polski", name: "Polish", sq: "polonisht", dir: "ltr" },
+  { code: "cs", label: "Čeština", name: "Czech", sq: "çekisht", dir: "ltr" },
+  { code: "he", label: "עברית", name: "Hebrew", sq: "hebraisht", dir: "rtl" },
+] as const;
+export const touristLangSchema = z.enum(["en", "de", "it", "fr", "pl", "cs", "he"]);
+export type TouristLang = z.infer<typeof touristLangSchema>;
+
+export function touristLang(code: TouristLang) {
+  return TOURIST_LANGS.find((lang) => lang.code === code) ?? TOURIST_LANGS[0];
+}
+
+/** Attributes for a block of AI-produced text in the tourist's language (Hebrew reads right-to-left). */
+export function langAttrs(code: TouristLang): { lang: TouristLang; dir: "ltr" | "rtl" } {
+  return { lang: code, dir: touristLang(code).dir };
+}
+
+/** Host-side label for the guest's language. */
+export function guestSpeaksSq(code: TouristLang): string {
+  return `Mysafiri flet ${touristLang(code).sq}`;
+}
+
+/** AI output limits: anything empty or longer is treated as a failed draft, never saved. */
+export const MAX_DRAFT_CHARS = 800;
+export const MAX_TRANSLATION_CHARS = 1200;
+
+export const draftOutputSchema = z.object({
+  albanian: z.string().trim().min(1).max(MAX_DRAFT_CHARS),
+  meaning: z.string().trim().min(1).max(MAX_TRANSLATION_CHARS),
+});
+export const translationOutputSchema = z.object({
+  translation: z.string().trim().min(1).max(MAX_TRANSLATION_CHARS),
+  meeting_point: z.string().trim().max(200),
+  vehicle: z.string().trim().max(100),
+});
+
 export const DEFAULT_ARRIVAL_POINT = "Theth centre bus stop";
 
 export interface Guesthouse {
@@ -29,8 +70,9 @@ export interface PickupRequest {
   people: number;
   luggage: Luggage;
   note: string;
+  touristLang: TouristLang;
   requestSq: string;
-  requestEn: string;
+  requestMeaning: string;
   status: RequestStatus;
   replyOption: ReplyOption | null;
   meetingPoint: string | null;
@@ -38,7 +80,7 @@ export interface PickupRequest {
   vehicle: string | null;
   priceLek: number | null;
   replySq: string | null;
-  replyEn: string | null;
+  replyTranslation: string | null;
   createdAt: string;
   remindedAt: string | null;
   cancelledAt: string | null;
@@ -104,6 +146,7 @@ export const createRequestSchema = z
     people: z.number().int().min(1).max(20),
     luggage: luggageSchema,
     note: z.string().trim().max(500),
+    touristLang: touristLangSchema,
   })
   .superRefine((value, context) => {
     const problem = arrivalProblem(value.arrivalAt, new Date());
@@ -130,6 +173,7 @@ export const replySchema = z
 export type ReplyInput = z.infer<typeof replySchema>;
 
 export type ActionResult = { ok: true; id: string } | { ok: false; message: string };
+export const resetSchema = z.object({ passcode: z.string().max(200) });
 export type ResetResult = { ok: true; removed: number } | { ok: false; message: string };
 
 /** Host-side (Albanian) labels and tourist-side (English) meaning for each one-tap reply. */

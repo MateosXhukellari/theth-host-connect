@@ -55,8 +55,12 @@ Common findings:
   JSON schema: prompts stay on the server and one helper owns error handling.
 - Shared rules (reply options, price wording, date formatting, zod schemas) live in
   `src/lib/pickup.ts` so both views and the server agree; tests are in `src/test/pickup.test.ts`.
-- Tourist UI is English, host UI is Albanian (`lang="sq"`); tourist-facing fields the host types
-  (meeting point, vehicle) are stored in English after translation.
+- Tourist UI chrome is English, host UI is Albanian (`lang="sq"`); AI-produced tourist texts
+  (request meaning, reply, meeting point, vehicle) are stored in the request's `tourist_lang` and
+  rendered with `langAttrs()` so right-to-left languages display correctly. The `request_en` /
+  `reply_en` columns keep their names (renames are blocked) but hold that language.
+- AI output is validated by the zod output schemas in `src/lib/pickup.ts` before anything is saved.
+- Demo reset reads `DEMO_RESET_PASSCODE` on the server only; with no secret set it refuses.
 - View and active request live in the URL (`?view=`, `?request=`) so two tabs can demo both sides.
 - Status changes are guarded in the UPDATE itself (`.eq`/`.in` on `status`), not by read-then-write:
   when host and tourist act at once, the second action must lose cleanly.

@@ -1,8 +1,11 @@
 import { useState } from "react";
 
+import { useTouristLang } from "@/hooks/use-tourist-lang";
+
 import { isRequestId } from "@/lib/pickup-queries";
 import type { Guesthouse } from "@/lib/pickup";
 
+import { LanguagePicker } from "./language-picker";
 import { GuesthousePicker } from "./guesthouse-picker";
 import { RequestForm } from "./request-form";
 import { StatusScreen } from "./status-screen";
@@ -19,6 +22,7 @@ export function TouristView({
   onReset: () => void;
 }) {
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const [lang, setLang] = useTouristLang();
   const picked = guesthouses.find((guesthouse) => guesthouse.id === pickedId);
 
   if (isRequestId(requestId)) {
@@ -35,17 +39,28 @@ export function TouristView({
 
   if (picked) {
     return (
-      <RequestForm guesthouse={picked} onBack={() => setPickedId(null)} onCreated={onCreated} />
+      <div className="space-y-5">
+        <LanguagePicker lang={lang} onChange={setLang} />
+        <RequestForm
+          guesthouse={picked}
+          lang={lang}
+          onBack={() => setPickedId(null)}
+          onCreated={onCreated}
+        />
+      </div>
     );
   }
 
   return (
-    <GuesthousePicker
-      guesthouses={guesthouses}
-      onPick={(id) => {
-        setPickedId(id);
-        window.scrollTo({ top: 0 });
-      }}
-    />
+    <div className="space-y-5">
+      <LanguagePicker lang={lang} onChange={setLang} />
+      <GuesthousePicker
+        guesthouses={guesthouses}
+        onPick={(id) => {
+          setPickedId(id);
+          window.scrollTo({ top: 0 });
+        }}
+      />
+    </div>
   );
 }
