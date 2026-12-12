@@ -13,9 +13,14 @@ describe("demo reset passcode", () => {
 
   it("refuses a reset with the wrong passcode, and when no passcode is configured", async () => {
     vi.stubEnv("DEMO_RESET_PASSCODE", "theth-2026");
-    expect((await resetDemoRequests("wrong")).ok).toBe(false);
+    const wrong = await resetDemoRequests("wrong");
+    expect(wrong.ok).toBe(false);
+    // The exact words the pitch operator sees: a clear "nothing was deleted".
+    if (!wrong.ok) expect(wrong.message).toBe("That passcode isn't right. Nothing was deleted.");
     vi.stubEnv("DEMO_RESET_PASSCODE", "");
-    expect((await resetDemoRequests("")).ok).toBe(false);
+    const unset = await resetDemoRequests("");
+    expect(unset.ok).toBe(false);
+    if (!unset.ok) expect(unset.message).toContain("Nothing was deleted.");
     vi.unstubAllEnvs();
   });
 });

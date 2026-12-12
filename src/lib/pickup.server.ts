@@ -255,7 +255,7 @@ export function aiFailure(error: unknown, lang: "en" | "sq"): ActionResult {
   };
 }
 
-function draftInstructions(language: string): string {
+export function draftInstructions(language: string): string {
   return `You help a tourist write to the host of their guesthouse in Theth, a mountain village in northern Albania. The tourist needs to get from their arrival point to the guesthouse and is asking the host whether a pickup can be organised.
 
 Write the request IN ALBANIAN, addressed to the host by first name.

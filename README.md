@@ -13,7 +13,7 @@ A tourist arrives by bus in Theth, but the guesthouse is several kilometres away
 |---|---|
 | Lovable editor | https://lovable.dev/projects/d8069f17-3d91-4d7a-84fe-298e101d5436 |
 | Preview | https://id-preview--d8069f17-3d91-4d7a-84fe-298e101d5436.lovable.app |
-| Issues / test checklist | [#9 Edge-case test checklist](https://github.com/MateosXhukellari/theth-host-connect/issues/9) |
+| Issues / test checklist | [#9 Edge-case test checklist](https://github.com/MateosXhukellari/theth-host-connect/issues/9) · [repo copy with automated/manual split](docs/edge-case-checklist.md) |
 
 All guesthouses, hosts, the licensed driver and prices in the app are **fictional demo data** and are labelled as such. There are no real names or phone numbers.
 
@@ -24,7 +24,7 @@ All guesthouses, hosts, the licensed driver and prices in the app are **fictiona
 | Area | State |
 |---|---|
 | Tourist → host → tourist flow | Working; verified end to end by Lovable in the browser |
-| Unit tests | 39 passing (`npm test`) |
+| Unit tests | 66 passing (`npm test`) |
 | Issues #1–#7 | Done and closed |
 | Issue #10 (withdraw + three-step backup) | Built; the demo-mode escalation, the all-fail ending and tourist cancel were run in the browser by Lovable. Not yet tried by a person on two devices |
 | Issue #8 (hardening) | Partly done. Open: set the reset passcode secret; decide on an AI rate limit |
@@ -137,7 +137,7 @@ RLS: anonymous users can read; all writes go through server functions using the 
 ```sh
 npm install
 npm run dev      # local dev server
-npm test         # vitest: 39 tests
+npm test         # vitest: 66 tests (issue #9 edge cases: see docs/edge-case-checklist.md)
 npm run lint
 ```
 
