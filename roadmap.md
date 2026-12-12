@@ -5,4 +5,7 @@
 - [x] #8 Demo limitations note on About
 - [x] Re-verify the full tourist→host flow
 - [ ] #8 Reset demo passcode: built and locked; waits on the user adding the DEMO_RESET_PASSCODE secret (then check a real reset with the right passcode)
-- [ ] #8 AI rate limit: waits on the user confirming the ad-hoc tradeoff (no standard primitive; per-IP limit can lock out a shared venue Wi-Fi)
+- [ ] #8 AI rate limit: parked by the user ("we'll decide later"); would also cover the voice-note transcription call. Tradeoff (no standard primitive; per-IP limit can lock out a shared venue Wi-Fi)
+- [x] #7 Side-by-side demo mode (header toggle, ?view=demo, pulse, remembered host filter)
+- [x] #6 Real host voice note (record, transcribe, fallback to demo sample)
+- [x] Re-verify the full flow in demo mode and single views

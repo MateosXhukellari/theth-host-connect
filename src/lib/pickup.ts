@@ -346,3 +346,64 @@ export function canRemind(
     minutesSince(request.createdAt, nowMs) >= REMINDER_AFTER_MINUTES
   );
 }
+
+/** Voice note limits: about one minute of compressed speech, never an empty take. */
+export const MAX_VOICE_SECONDS = 60;
+export const MIN_VOICE_BYTES = 1024;
+export const MAX_VOICE_BYTES = 1_500_000;
+export const MAX_REPLY_CHARS = 600;
+/** Recording formats to try, in order; the browser picks the first one it supports. */
+export const VOICE_MIME_TYPES = [
+  "audio/webm;codecs=opus",
+  "audio/webm",
+  "audio/mp4",
+  "audio/ogg;codecs=opus",
+] as const;
+const VOICE_EXTENSIONS: Record<string, string> = {
+  "audio/webm": "webm",
+  "audio/mp4": "mp4",
+  "audio/ogg": "ogg",
+  "audio/mpeg": "mp3",
+  "audio/wav": "wav",
+};
+
+/** File extension for a recording's type ("audio/webm;codecs=opus" → "webm"), or null if not allowed. */
+export function voiceExtension(type: string): string | null {
+  const base = type.split(";")[0]?.trim().toLowerCase() ?? "";
+  return VOICE_EXTENSIONS[base] ?? null;
+}
+
+export function voiceProblem(size: number, type: string): "empty" | "large" | "type" | null {
+  if (voiceExtension(type) === null) return "type";
+  if (size < MIN_VOICE_BYTES) return "empty";
+  if (size > MAX_VOICE_BYTES) return "large";
+  return null;
+}
+
+export const voiceNoteSchema = z.object({
+  audio: z
+    .custom<Blob>((value) => value instanceof Blob)
+    .refine((blob) => voiceProblem(blob.size, blob.type) === null, {
+      message: "The voice note is empty, too long or not an audio recording.",
+    }),
+});
+
+/** `fallback` means voice-to-text is not available, so the host form goes back to the demo sample. */
+export type VoiceResult =
+  { ok: true; text: string } | { ok: false; message: string; fallback: boolean };
+
+/** Adds a transcript to what the host already typed, within the reply length limit. */
+export function appendTranscript(current: string, transcript: string): string {
+  const joined = [current.trim(), transcript.trim()].filter((part) => part !== "").join(" ");
+  return joined.slice(0, MAX_REPLY_CHARS);
+}
+
+/** "0:07" for the recording timer. */
+export function recordingClock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+export type AppView = "tourist" | "host" | "demo";
+export function viewOf(view: string | undefined): AppView {
+  return view === "host" || view === "demo" ? view : "tourist";
+}

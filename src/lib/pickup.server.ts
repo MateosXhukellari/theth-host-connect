@@ -3,6 +3,7 @@ import {
   PaymentRequiredError,
   RateLimitError,
   streamResponse,
+  transcribeAudio,
 } from "@lovable.dev/ai-gateway";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -22,6 +23,9 @@ import {
   touristLangSchema,
   translationOutputSchema,
   REMINDER_AFTER_MINUTES,
+  MAX_REPLY_CHARS,
+  voiceExtension,
+  type VoiceResult,
   type ActionResult,
   type ResetResult,
   type CreateRequestInput,
@@ -443,4 +447,54 @@ export async function resetDemoRequests(passcode: string): Promise<ResetResult> 
     return { ok: false, message: "The demo could not be reset. Please try again." };
   }
   return { ok: true, removed: count ?? 0 };
+}
+
+/**
+ * Turns the host's spoken Albanian into text for the reply box. The recording only passes
+ * through memory on its way to the AI gateway; it is never written to storage or the database.
+ */
+export async function transcribeVoiceNote(audio: Blob): Promise<VoiceResult> {
+  const extension = voiceExtension(audio.type) ?? "webm";
+  const file = new File([audio], `voice-note.${extension}`, {
+    type: audio.type.split(";")[0] ?? "audio/webm",
+  });
+  try {
+    const result = await transcribeAudio({
+      model: "openai/gpt-transcribe",
+      file,
+      prompt:
+        "Një mikpritës në Theth i përgjigjet mysafirit shqip: vendi i takimit, ora, makina ose furgoni, çmimi në lekë.",
+    });
+    const text = (typeof result === "string" ? result : result.text)
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, MAX_REPLY_CHARS);
+    if (text === "") {
+      return {
+        ok: false,
+        fallback: false,
+        message: "Nuk u dëgjua asgjë. Provoni përsëri, më afër telefonit.",
+      };
+    }
+    return { ok: true, text };
+  } catch (error) {
+    if (error instanceof GatewayError) {
+      console.error("Voice transcription failed", error.code, error.httpStatus, error.ids);
+    } else {
+      console.error("Voice transcription failed", error);
+    }
+    if (error instanceof RateLimitError) {
+      return {
+        ok: false,
+        fallback: false,
+        message: "Shumë kërkesa njëherësh. Prisni pak dhe provoni përsëri.",
+      };
+    }
+    return {
+      ok: false,
+      fallback: true,
+      message:
+        "Zëri nuk mund të kthehet në tekst tani. Shkruani mesazhin ose përdorni mesazhin shembull.",
+    };
+  }
 }

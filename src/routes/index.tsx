@@ -2,6 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { z } from "zod";
 
+import { DemoStage } from "@/components/mikpritesi/demo-stage";
 import { HostView } from "@/components/mikpritesi/host-view";
 import { TouristView } from "@/components/mikpritesi/tourist-view";
 import { ViewToggle } from "@/components/mikpritesi/view-toggle";
@@ -11,6 +12,7 @@ import {
   isRequestId,
   pickupRequestQuery,
 } from "@/lib/pickup-queries";
+import { viewOf } from "@/lib/pickup";
 
 const searchSchema = z.object({
   view: z.string().default("tourist").catch("tourist"),
@@ -30,7 +32,7 @@ export const Route = createFileRoute("/")({
       isRequestId(deps.request)
         ? context.queryClient.ensureQueryData(pickupRequestQuery(deps.request))
         : null,
-      deps.view === "host" ? context.queryClient.ensureQueryData(inboxQuery) : null,
+      viewOf(deps.view) === "tourist" ? null : context.queryClient.ensureQueryData(inboxQuery),
     ]);
   },
   head: () => ({
@@ -52,27 +54,30 @@ function Index() {
   const { view, request } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: guesthouses } = useSuspenseQuery(guesthousesQuery);
-  const isHost = view === "host";
+  const mode = viewOf(view);
+
+  const tourist = (
+    <TouristView
+      guesthouses={guesthouses}
+      requestId={request}
+      onCreated={(id) => {
+        void navigate({ to: ".", search: (prev) => ({ ...prev, request: id }) });
+      }}
+      onReset={() => {
+        void navigate({ to: ".", search: (prev) => ({ view: prev.view }) });
+      }}
+    />
+  );
+  const host = <HostView guesthouses={guesthouses} />;
 
   return (
     <>
-      <ViewToggle view={isHost ? "host" : "tourist"} />
-      <main className="mx-auto max-w-xl px-4 py-6">
-        {isHost ? (
-          <HostView guesthouses={guesthouses} />
-        ) : (
-          <TouristView
-            guesthouses={guesthouses}
-            requestId={request}
-            onCreated={(id) => {
-              void navigate({ to: ".", search: (prev) => ({ ...prev, request: id }) });
-            }}
-            onReset={() => {
-              void navigate({ to: ".", search: (prev) => ({ view: prev.view }) });
-            }}
-          />
-        )}
-      </main>
+      <ViewToggle view={mode} />
+      {mode === "demo" ? (
+        <DemoStage tourist={tourist} host={host} />
+      ) : (
+        <main className="mx-auto max-w-xl px-4 py-6">{mode === "host" ? host : tourist}</main>
+      )}
     </>
   );
 }

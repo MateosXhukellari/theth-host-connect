@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useTouristLang } from "@/hooks/use-tourist-lang";
 
@@ -23,6 +23,7 @@ export function TouristView({
 }) {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [lang, setLang] = useTouristLang();
+  const top = useRef<HTMLDivElement>(null);
   const picked = guesthouses.find((guesthouse) => guesthouse.id === pickedId);
 
   if (isRequestId(requestId)) {
@@ -52,13 +53,16 @@ export function TouristView({
   }
 
   return (
-    <div className="space-y-5">
+    <div ref={top} className="space-y-5">
       <LanguagePicker lang={lang} onChange={setLang} />
       <GuesthousePicker
         guesthouses={guesthouses}
         onPick={(id) => {
           setPickedId(id);
-          window.scrollTo({ top: 0 });
+          // Inside a demo phone frame the frame scrolls, not the page.
+          const frame = top.current?.closest("[data-phone-frame]");
+          if (frame && frame.scrollHeight > frame.clientHeight) frame.scrollTo({ top: 0 });
+          else window.scrollTo({ top: 0 });
         }}
       />
     </div>

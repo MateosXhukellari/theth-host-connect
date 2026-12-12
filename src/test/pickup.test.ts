@@ -188,3 +188,42 @@ describe("AI output checks", () => {
     );
   });
 });
+
+describe("voice notes and demo view", () => {
+  it("accepts a normal recording and refuses empty, oversized or non-audio uploads", async () => {
+    const { voiceProblem, voiceNoteSchema, MAX_VOICE_BYTES, MIN_VOICE_BYTES } =
+      await import("@/lib/pickup");
+    expect(voiceProblem(40_000, "audio/webm;codecs=opus")).toBeNull();
+    expect(voiceProblem(40_000, "audio/mp4")).toBeNull();
+    expect(voiceProblem(MIN_VOICE_BYTES - 1, "audio/webm")).toBe("empty");
+    expect(voiceProblem(MAX_VOICE_BYTES + 1, "audio/webm")).toBe("large");
+    expect(voiceProblem(40_000, "video/mp4")).toBe("type");
+    const big = new Blob([new Uint8Array(MAX_VOICE_BYTES + 1)], { type: "audio/webm" });
+    expect(voiceNoteSchema.safeParse({ audio: big }).success).toBe(false);
+    expect(voiceNoteSchema.safeParse({ audio: "not audio" }).success).toBe(false);
+    const fine = new Blob([new Uint8Array(5000)], { type: "audio/webm" });
+    expect(voiceNoteSchema.safeParse({ audio: fine }).success).toBe(true);
+  });
+
+  it("records for at most 60 seconds and shows the timer as m:ss", async () => {
+    const { MAX_VOICE_SECONDS, recordingClock } = await import("@/lib/pickup");
+    expect(MAX_VOICE_SECONDS).toBe(60);
+    expect(recordingClock(7)).toBe("0:07");
+    expect(recordingClock(60)).toBe("1:00");
+  });
+
+  it("adds a transcript after what the host typed, within the reply limit", async () => {
+    const { appendTranscript, MAX_REPLY_CHARS } = await import("@/lib/pickup");
+    expect(appendTranscript("", " Vij vetë. ")).toBe("Vij vetë.");
+    expect(appendTranscript("Mirë se vini!", "Vij vetë.")).toBe("Mirë se vini! Vij vetë.");
+    expect(appendTranscript("a".repeat(590), "b".repeat(50))).toHaveLength(MAX_REPLY_CHARS);
+  });
+
+  it("opens demo mode only for ?view=demo and falls back to the tourist view", async () => {
+    const { viewOf } = await import("@/lib/pickup");
+    expect(viewOf("demo")).toBe("demo");
+    expect(viewOf("host")).toBe("host");
+    expect(viewOf("anything")).toBe("tourist");
+    expect(viewOf(undefined)).toBe("tourist");
+  });
+});

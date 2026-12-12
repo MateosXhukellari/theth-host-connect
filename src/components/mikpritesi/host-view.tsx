@@ -10,8 +10,9 @@ import {
   MapPin,
   Users,
 } from "lucide-react";
-import { useState } from "react";
 
+import { ARRIVAL_CLASS, useArrivals } from "@/hooks/use-arrivals";
+import { useHostFilter } from "@/hooks/use-host-filter";
 import { usePickupRealtime } from "@/hooks/use-pickup-realtime";
 import { inboxQuery } from "@/lib/pickup-queries";
 import {
@@ -59,11 +60,16 @@ function CancelledNotice({ request }: { request: PickupRequest }) {
   );
 }
 
-function RequestCard({ request }: { request: PickupRequest }) {
+function RequestCard({ request, fresh }: { request: PickupRequest; fresh: boolean }) {
   const arrival = arrivalParts(request.arrivalAt, "sq");
   const waiting = request.status === "waiting";
   return (
-    <li className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-card">
+    <li
+      className={cn(
+        "space-y-4 rounded-2xl border border-border bg-card p-4 shadow-card",
+        fresh && ARRIVAL_CLASS,
+      )}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-xl font-semibold">{request.guesthouse.name}</h3>
         <DemoBadge lang="sq" />
@@ -140,8 +146,10 @@ function RequestCard({ request }: { request: PickupRequest }) {
 
 export function HostView({ guesthouses }: { guesthouses: Guesthouse[] }) {
   usePickupRealtime(null);
-  const [guesthouseId, setGuesthouseId] = useState<string | null>(null);
+  const [guesthouseId, setGuesthouseId] = useHostFilter(guesthouses.map((item) => item.id));
   const { data } = useSuspenseQuery(inboxQuery);
+  // A request that lands while the inbox is open is highlighted for a moment.
+  const fresh = useArrivals(data.map((request) => request.id));
 
   const requests = data.filter(
     (request) => guesthouseId === null || request.guesthouse.id === guesthouseId,
@@ -196,7 +204,7 @@ export function HostView({ guesthouses }: { guesthouses: Guesthouse[] }) {
         ) : (
           <ul className="space-y-4">
             {waiting.map((request) => (
-              <RequestCard key={request.id} request={request} />
+              <RequestCard key={request.id} request={request} fresh={fresh.has(request.id)} />
             ))}
           </ul>
         )}
@@ -209,7 +217,7 @@ export function HostView({ guesthouses }: { guesthouses: Guesthouse[] }) {
           </h2>
           <ul className="space-y-4">
             {answered.map((request) => (
-              <RequestCard key={request.id} request={request} />
+              <RequestCard key={request.id} request={request} fresh={fresh.has(request.id)} />
             ))}
           </ul>
         </section>

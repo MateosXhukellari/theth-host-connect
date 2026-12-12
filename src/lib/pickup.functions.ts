@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { createRequestSchema, replySchema, resetSchema } from "./pickup";
+import { createRequestSchema, replySchema, resetSchema, voiceNoteSchema } from "./pickup";
 import {
   cancelPickupRequest,
   createPickupRequest,
@@ -11,6 +11,7 @@ import {
   remindHost,
   replyToPickupRequest,
   resetDemoRequests,
+  transcribeVoiceNote,
 } from "./pickup.server";
 
 export const getGuesthouses = createServerFn({ method: "GET" }).handler(async () =>
@@ -42,3 +43,10 @@ export const sendReminder = createServerFn({ method: "POST" })
 export const resetDemo = createServerFn({ method: "POST" })
   .inputValidator((data) => resetSchema.parse(data))
   .handler(async ({ data }) => resetDemoRequests(data.passcode));
+
+export const transcribeVoice = createServerFn({ method: "POST" })
+  .inputValidator((data) => {
+    if (!(data instanceof FormData)) throw new Error("Expected a voice note upload");
+    return voiceNoteSchema.parse({ audio: data.get("audio") });
+  })
+  .handler(async ({ data }) => transcribeVoiceNote(data.audio));

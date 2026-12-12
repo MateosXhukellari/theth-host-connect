@@ -1,15 +1,34 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation, useSearch } from "@tanstack/react-router";
+import { Columns2 } from "lucide-react";
+
+import { cn } from "@/lib/utils";
 
 import { BrandMark } from "./brand";
 import { ResetDemo } from "./reset-demo";
 
+/** Whether the side-by-side demo is open, and the request to carry along when toggling it. */
+function useDemoMode() {
+  const onHome = useLocation({ select: (location) => location.pathname === "/" });
+  const search = useSearch({ strict: false });
+  return {
+    active: onHome && search.view === "demo",
+    request: onHome ? search.request : undefined,
+  };
+}
+
 export function SiteHeader() {
+  const demo = useDemoMode();
   return (
     <header className="border-b border-border bg-card">
-      <div className="mx-auto grid max-w-xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
+      <div
+        className={cn(
+          "mx-auto flex max-w-xl items-center gap-3 px-4 py-3",
+          demo.active && "min-[1200px]:max-w-[62rem]",
+        )}
+      >
         <Link
           to="/"
-          className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
         >
           <BrandMark className="shrink-0" />
           <span className="min-w-0">
@@ -22,8 +41,25 @@ export function SiteHeader() {
           </span>
         </Link>
         <Link
+          to="/"
+          search={{
+            view: demo.active ? "tourist" : "demo",
+            ...(demo.request ? { request: demo.request } : {}),
+          }}
+          aria-current={demo.active ? "true" : undefined}
+          className={cn(
+            "hidden min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring min-[1200px]:inline-flex",
+            demo.active
+              ? "border-primary bg-primary text-primary-foreground hover:bg-primary-deep"
+              : "border-border hover:bg-accent",
+          )}
+        >
+          <Columns2 className="size-4" aria-hidden="true" />
+          {demo.active ? "Exit demo mode" : "Demo mode"}
+        </Link>
+        <Link
           to="/about"
-          className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
           activeProps={{ className: "bg-accent" }}
         >
           About / Pilot

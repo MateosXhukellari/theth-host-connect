@@ -53,6 +53,8 @@ Common findings:
   sign-in, so the tables allow public SELECT and no direct public writes.
 - All AI calls live in `src/lib/pickup.server.ts` and go through `streamResponse` with a strict
   JSON schema: prompts stay on the server and one helper owns error handling.
+  Voice notes are the one exception: `transcribeAudio` with an Albanian `prompt` and no `language`
+  field (the gateway rejects `sq`); the audio is only forwarded, never stored.
 - Shared rules (reply options, price wording, date formatting, zod schemas) live in
   `src/lib/pickup.ts` so both views and the server agree; tests are in `src/test/pickup.test.ts`.
 - Tourist UI chrome is English, host UI is Albanian (`lang="sq"`); AI-produced tourist texts
@@ -66,3 +68,8 @@ Common findings:
   when host and tourist act at once, the second action must lose cleanly.
 - Time-based rules take `now` as an argument (`arrivalProblem`, `canRemind`) so they are testable;
   components read the clock only through `useNow` or in handlers.
+- Demo mode (`?view=demo`) is CSS-only at the 1200px breakpoint (`min-[1200px]:`): each view is
+  mounted once and the host frame is hidden below it, so there is no layout flash after hydration
+  and no duplicate realtime subscription.
+- "Just landed" highlights come from `useArrivals` (keys that appear after first render): items
+  already on screen at load must never pulse, and reduced motion gets a still outline.

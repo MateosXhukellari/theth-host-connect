@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Car, Handshake, Loader2, Mic, Send, UserCheck, X } from "lucide-react";
+import { Car, Handshake, Loader2, Send, UserCheck, X } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  appendTranscript,
   arrivalParts,
   DEFAULT_ARRIVAL_POINT,
   pickupBeforeArrival,
@@ -19,6 +20,8 @@ import {
 import { sendHostReply } from "@/lib/pickup.functions";
 import { cn } from "@/lib/utils";
 
+import { VoiceNote } from "./voice-note";
+
 const ICONS: Record<ReplyOption, ReactNode> = {
   host: <UserCheck />,
   driver: <Car />,
@@ -28,7 +31,7 @@ const ICONS: Record<ReplyOption, ReactNode> = {
 
 const VEHICLES = ["Makinë", "Furgon", "Xhip 4x4"];
 
-/** What the simulated voice note "hears" for each answer. */
+/** What the demo voice note writes when the microphone or voice-to-text is not available. */
 const VOICE_SAMPLES: Record<ReplyOption, string> = {
   host: "Mirë se vini! Vij vetë me makinën time, mos u shqetësoni. Më prisni te stacioni.",
   driver:
@@ -242,23 +245,16 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
           placeholder={
             cannot
               ? "P.sh. si të vijë në këmbë ose kë të pyesë."
-              : "Shkruani shqip, me fjalët tuaja. Ne e përkthejmë në anglisht."
+              : "Shkruani ose flisni shqip, me fjalët tuaja. Ne e përkthejmë për mysafirin."
           }
           className="text-lg"
         />
-        <Button
-          type="button"
-          variant="outline"
-          className="h-14 w-full rounded-xl text-base"
-          onClick={() => setReply(VOICE_SAMPLES[option])}
+        <VoiceNote
+          sample={VOICE_SAMPLES[option]}
           disabled={mutation.isPending}
-        >
-          <Mic className="size-5" aria-hidden="true" />
-          Mesazh zanor (demo)
-        </Button>
-        <p className="text-sm text-muted-foreground">
-          Në demo, butoni i zërit shkruan një mesazh shembull. Mund ta ndryshoni.
-        </p>
+          onTranscript={(text) => setReply((current) => appendTranscript(current, text))}
+          onSample={setReply}
+        />
       </div>
 
       {earlyWarning && !cannot && (

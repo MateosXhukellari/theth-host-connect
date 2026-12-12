@@ -1,16 +1,22 @@
 import { Link } from "@tanstack/react-router";
 import { Backpack, Home } from "lucide-react";
 
+import type { AppView } from "@/lib/pickup";
 import { cn } from "@/lib/utils";
 
 const tab =
   "flex min-h-12 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring";
 
-export function ViewToggle({ view }: { view: "tourist" | "host" }) {
+/** In demo mode the wide layout shows both sides, so the toggle is only needed on narrow screens. */
+export function ViewToggle({ view }: { view: AppView }) {
+  const tourist = view !== "host";
   return (
     <nav
       aria-label="Switch view"
-      className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm"
+      className={cn(
+        "sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm",
+        view === "demo" && "min-[1200px]:hidden",
+      )}
     >
       <div className="mx-auto max-w-xl px-4 py-2">
         <div className="grid grid-cols-2 gap-1 rounded-full bg-secondary p-1">
@@ -18,10 +24,10 @@ export function ViewToggle({ view }: { view: "tourist" | "host" }) {
             from="/"
             to="/"
             search={(prev) => ({ ...prev, view: "tourist" })}
-            aria-current={view === "tourist" ? "page" : undefined}
+            aria-current={tourist ? "page" : undefined}
             className={cn(
               tab,
-              view === "tourist"
+              tourist
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "text-secondary-foreground hover:bg-accent",
             )}

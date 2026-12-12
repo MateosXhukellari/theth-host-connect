@@ -27,6 +27,8 @@ import {
 import { DemoBadge } from "./brand";
 import { CancelPickup } from "./cancel-pickup";
 import { WaitingCard, WalkingRoute } from "./waiting-card";
+import { ARRIVAL_CLASS, useArrivals } from "@/hooks/use-arrivals";
+import { cn } from "@/lib/utils";
 
 function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
@@ -184,6 +186,11 @@ export function StatusScreen({ requestId, onReset }: { requestId: string; onRese
     },
   });
 
+  // The host's answer landing (confirmed or declined) is highlighted for a moment.
+  const answer = request?.status === "confirmed" || request?.status === "declined";
+  const landed = useArrivals(request ? [request.status] : []);
+  const pulse = answer && request !== null && landed.has(request.status);
+
   if (!request) {
     return (
       <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-card">
@@ -201,8 +208,15 @@ export function StatusScreen({ requestId, onReset }: { requestId: string; onRese
   return (
     <div className="space-y-5" aria-live="polite">
       {request.status === "waiting" && <WaitingCard request={request} />}
-      {request.status === "confirmed" && <ConfirmationCard request={request} />}
-      {request.status === "declined" && <FallbackCard request={request} />}
+      {answer && (
+        <div className={cn("rounded-2xl", pulse && ARRIVAL_CLASS)}>
+          {request.status === "confirmed" ? (
+            <ConfirmationCard request={request} />
+          ) : (
+            <FallbackCard request={request} />
+          )}
+        </div>
+      )}
       {request.status === "cancelled" && <CancelledCard request={request} />}
 
       <section
