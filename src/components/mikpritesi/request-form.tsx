@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, Minus, Plus, Send } from "lucide-react";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,18 +56,30 @@ export function RequestForm({
     setDate((current) => (current === "" ? shiftDate(today, 1) : current));
   }, []);
 
+  // Set synchronously on the first valid submit: the button's `disabled` only lands on the
+  // next render, so a fast double-click could otherwise create two requests.
+  const submitting = useRef(false);
+
   const ask = useServerFn(askHost);
   const mutation = useMutation({
     mutationFn: ask,
     onSuccess: (result) => {
-      if (result.ok) onCreated(result.id);
-      else setProblem(result.message);
+      if (result.ok) {
+        onCreated(result.id);
+      } else {
+        submitting.current = false;
+        setProblem(result.message);
+      }
     },
-    onError: () => setProblem("Something went wrong. Nothing was sent — please try again."),
+    onError: () => {
+      submitting.current = false;
+      setProblem("Something went wrong. Nothing was sent — please try again.");
+    },
   });
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (submitting.current) return;
     setProblem(null);
     if (arrivalPoint.trim().length < 2 || date === "" || time === "") {
       setProblem("Please fill in where and when you arrive.");
@@ -78,6 +90,7 @@ export function RequestForm({
       setProblem(arrivalIssue);
       return;
     }
+    submitting.current = true;
     mutation.mutate({
       data: {
         guesthouseId: guesthouse.id,
