@@ -76,7 +76,7 @@ function Index() {
       {mode === "demo" ? (
         <DemoStage tourist={tourist} host={host} />
       ) : (
-        <main className="mx-auto max-w-xl px-4 py-6">{mode === "host" ? host : tourist}</main>
+        <main className="mx-auto max-w-xl px-4 py-8">{mode === "host" ? host : tourist}</main>
       )}
     </>
   );
@@ -86,7 +86,10 @@ function IndexError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   console.error(error);
   return (
-    <main className="mx-auto max-w-xl px-4 py-12 text-center">
+    <main className="mx-auto max-w-xl px-4 py-16 text-center">
+      <div className="mx-auto mb-6 flex size-16 items-center justify-center rounded-full bg-secondary">
+        <span className="font-display text-2xl text-muted-foreground" aria-hidden="true">!</span>
+      </div>
       <h1 className="text-2xl font-semibold">Mikpritësi didn't load</h1>
       <p className="mt-2 text-muted-foreground">Check your connection and try again.</p>
       <button
@@ -95,7 +98,7 @@ function IndexError({ error, reset }: ErrorComponentProps) {
           void router.invalidate();
           reset();
         }}
-        className="mt-6 inline-flex min-h-14 items-center rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground hover:bg-primary-deep"
+        className="mt-8 inline-flex min-h-14 items-center rounded-xl bg-primary px-8 text-base font-semibold text-primary-foreground shadow-md transition-all duration-200 hover:bg-primary-deep hover:shadow-lg"
       >
         Try again
       </button>
