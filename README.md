@@ -1,45 +1,150 @@
-# Theth Host Connect
+# Mikpritësi — "Your host gets you there"
 
-Build a mobile-first demo web app called "Mikpritësi" (subtitle: "Your host gets you there"), made for a one-day AI buildathon about rural tourism in Albania. It solves the "last kilometres" problem: a tourist arrives by bus in Theth, but their guesthouse is several km away, with no taxi and no idea who to call. 
+Prototype for **TeDera**, our idea for the AIde buildathon (*The Last Kilometers · Rural Tourism*, 12 December 2026).
 
-IMPORTANT framing: this is NOT an Uber for villages and NOT paid rides by strangers. The guesthouse host organises the pickup. Options a host can offer: (1) host's own pickup, (2) a licensed local driver/furgon, (3) a neighbour already making the trip, sharing costs only (label "cost-sharing, where permitted"). No language like "earn money from your empty seats".
+> TeDera është premtimi që asnjë mysafir i regjistruar nuk mbetet te ndalesa.
+> *No registered guest is left waiting at the bus stop.*
 
-Build exactly ONE end-to-end flow with two sides, switchable via a toggle at the top ("Tourist view" / "Host view"), so it can be demoed on a single screen:
+A tourist arrives by bus in Theth, but the guesthouse is several kilometres away, with no taxi and nobody to call. Mikpritësi lets the **guesthouse host** organise the last kilometres: their own pickup, a licensed local driver, or a neighbour already making the trip (cost-sharing only, where permitted). AI handles the language gap in both directions, and the host always decides.
 
-TOURIST SIDE (English):
-1. Pick a guesthouse in Theth from a list of 5 fictional guesthouses, each with a name, distance from the Theth centre bus stop (e.g. 2–8 km), and a small badge "DEMO DATA". Use fictional names like "Bujtina Guri i Bardhë", "Bujtina Lugina", "Bujtina Shkurta", "Bujtina Nderlysaj", "Bujtina Ura e Gurit".
-2. Enter arrival point (default "Theth centre bus stop"), arrival date/time, number of people, luggage (small/large), and an optional free-text note in any language.
-3. Press "Ask my host". Use Lovable AI to draft a short, polite, natural request IN ALBANIAN addressed to the host (e.g. "Përshëndetje! Jemi 2 persona, mbërrijmë në stacionin e autobusit në Theth në orën 14:30 ..."). Show the tourist both the Albanian message and the English meaning.
-4. Status screen: "Waiting for your host", then once confirmed, a confirmation card in English showing: meeting point, pickup time, who is coming (host / licensed driver / neighbour), vehicle, price or "included / cost-share", and the host's own message translated to English with an option to view the original Albanian. If nobody can come, show a fallback: walking time/route hint and the host's suggestion.
+> „Nuk po ndërtojmë një Uber për fshatin. Po e ndihmojmë mikpritësin ta presë mysafirin që në ndalesën e autobusit.“
 
-HOST SIDE (Albanian UI, very simple, big buttons, works for non-technical older users):
-1. Inbox of incoming requests, showing the AI-written Albanian message.
-2. One-tap reply options: "Vij vetë" (I'll come myself), "Dërgoj shofer të licencuar" (licensed driver), "Fqinji po shkon atje" (neighbour going there, cost-sharing), "Nuk mundem" (can't). Fields: meeting point, time, price (optional, ALL lek), and a free-text reply in Albanian (simulate a voice-note button; the text field is enough for the demo).
-3. On send, Lovable AI translates the host's reply to English, and the tourist side updates.
+| | |
+|---|---|
+| Lovable editor | https://lovable.dev/projects/d8069f17-3d91-4d7a-84fe-298e101d5436 |
+| Preview | https://id-preview--d8069f17-3d91-4d7a-84fe-298e101d5436.lovable.app |
+| Issues / test checklist | [#9 Edge-case test checklist](https://github.com/MateosXhukellari/theth-host-connect/issues/9) |
 
-AI usage (use Lovable AI): drafting the Albanian request from the tourist's form + free note in any language, and translating the host's Albanian reply into warm, clear English. Keep the host's own voice — translate, don't rewrite.
+All guesthouses, hosts and prices in the app are **fictional demo data** and are labelled as such.
 
-Data: store requests in the database so the two views stay in sync (no auth needed for the demo). Seed the 5 demo guesthouses. Every made-up guesthouse, price and person must be visibly marked "Demo data".
+---
 
-Design: warm, trustworthy, mountain-village feel (stone, forest green, warm off-white), clean typography, large touch targets. Footer line: "Nuk po ndërtojmë një Uber për fshatin. Po e ndihmojmë mikpritësin ta presë mysafirin që në ndalesën e autobusit." Add a small "About / Pilot" section: next step is a test with a few Theth guesthouses next season.
+## Status (12 Dec 2026)
 
-This project was built with [Lovable](https://lovable.dev).
+| Area | State |
+|---|---|
+| Tourist → host → tourist flow | Working; verified end to end by Lovable in the browser |
+| Unit tests | 26 passing (`npm test`) |
+| Issues #1–#7 | Done and closed |
+| Issue #8 (hardening) | Partly done. Open: set the reset passcode secret; decide on an AI rate limit |
+| Voice note | Real transcription. Tested with a synthetic voice only; needs a real phone and a native speaker |
+| Albanian copy | Partly written by AI. Needs a native-speaker read |
 
-## Build with Lovable
+---
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/d8069f17-3d91-4d7a-84fe-298e101d5436).
+## How it works
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+**Tourist (7 languages)**
+1. Picks one of 5 demo guesthouses in Theth (distance and walking time shown).
+2. Enters arrival point, date and time (Theth local time; past times are refused), people, luggage and an optional note in any language.
+3. AI drafts a short, polite request **in Albanian** for the host; the tourist sees its meaning in their own language.
+4. Waits, with a live "sent … ago" timer and a **Plan B** card (walking route, time, warnings after dark or with large luggage). After 20 min they can send **one reminder**.
+5. Gets a confirmation: meeting point, time, who is coming, vehicle, price (or "Included" / "Cost-sharing, where permitted"), and the host's own words translated, with the original Albanian one tap away.
+6. Can **cancel** while waiting or after confirmation.
 
-## Development
+**Host (Albanian, big buttons)**
+1. Inbox filtered by guesthouse (remembered), with the guest's language shown ("Mysafiri flet italisht").
+2. One-tap reply: *Vij vetë* · *Dërgoj shofer të licencuar* · *Fqinji po shkon atje* · *Nuk mundem*.
+3. Replies by text or by **voice note** (up to 60 s). The transcript is shown for editing before it is sent, then translated into the tourist's language.
+4. Sees cancellations ("Mysafiri e anuloi", plus "Mos dilni për ta marrë" if already confirmed) and reminders ("Kujtesë") live.
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+**Demo mode:** on screens 1200 px or wider, `?view=demo` shows tourist and host side by side in phone frames, with a pulse when a request or reply lands.
+
+---
+
+## Changes so far
+
+| Commit | Change |
+|---|---|
+| `801b91c` | First build: tourist and host views, AI request drafting (Albanian) and reply translation (English), live sync, 5 demo guesthouses |
+| `2024377` | **#1** Past and >1-year arrivals refused on client and server (Europe/Tirane); warning when pickup is before arrival · **#2** "Reset demo" with confirmation; clean "request no longer exists" page · **#3** Tourist cancel (`cancelled` status) with race-safe updates · **#4** Plan B card, elapsed time, one reminder after 20 min |
+| `1f86e48` | **#5** Tourist language choice: EN, DE, IT, FR, PL, CS, HE (RTL); `tourist_lang` column · **#8** AI output trimmed and capped (800 / 1200 chars), reset protected by a server-side passcode, "Demo limitations" note on About |
+| `c9d2256` | **#7** Side-by-side demo mode · **#6** Real host voice notes: record, transcribe, edit, send; audio is not stored, 1.5 MB cap enforced on the server |
+
+How the original idea changed after review:
+- **From "residents sell empty seats" to "the host arranges the pickup".** Carrying passengers for payment is tied to transport licensing in Albania (law 8308), so the build never presents neighbours as paid drivers.
+- **From "AI matches routes" to "AI bridges languages".** Route matching on its own is a filter; drafting in Albanian, transcribing voice and translating in the host's own words is something only AI does well here.
+- **Works with a single guesthouse**, because every booking already has a host. There's no need for a critical mass of drivers.
+
+---
+
+## TeDera plan vs. this build
+
+Planned in *TeDera – Ideja e hackathonit*:
+
+| TeDera feature | In this build |
+|---|---|
+| Guest link sent with the guesthouse confirmation | Partly: each request has its own link (`?request=…`), but the host can't create and send one yet |
+| AI understands voice/text (Albanian and English) | Voice and text are transcribed and translated. Not yet: pulling time, place, people and luggage out of free text |
+| Asks back on vague input ("vij pasdite") | No; the form requires an exact time |
+| Matching and **grouping** arrivals | No |
+| **Three-tier promise** (fqinji → bujtina → transportuesi i licencuar) with automatic escalation | Partly: the host picks one of the three options by hand. There's no automatic move to the next tier |
+| **Driver cancels → system switches to the backup** (demo step 5, the key moment) | **No.** Only the tourist can cancel today |
+| Clear status: confirmed / searching / moved to next tier | Waiting / confirmed / declined / cancelled |
+| Arrival ticket that opens offline, confirmation code, SMS | No |
+| Bus delay: tourist updates the time | No; the tourist can only cancel |
+| Map with the route and the reason for the choice | No |
+| Link that expires, minimal personal data | No: no login, and all demo data is readable by anyone with the link |
+| Fair rotation of requests; council of guesthouses approves drivers | No (pilot policy, not software yet) |
+| Suggest a local guide, farm or producer after confirmation | No |
+| AI down → manual form and backup video | Friendly error, nothing half-saved. No manual fallback form yet |
+| Dialect or noisy voice | Transcript is editable before sending ✔ |
+| Two guesthouses with similar names | Chosen from a list ✔ (no map) |
+| Two people for the last seat | Not applicable yet (no seat model); a request can only be answered once ✔ |
+
+**Most important gap for the 3-minute demo:** step 5, *"Prishja: shoferi anulon. Sistemi kalon vetë te bujtina rezervë."* This needs a host/driver cancel after confirming and an automatic move to the next tier.
+
+---
+
+## AI and guardrails
+
+- **Models (Lovable AI Gateway):** text generation for drafting and translation, and `openai/gpt-transcribe` for voice notes.
+- Prompts say "translate, don't rewrite". Names, times and amounts are kept exactly, and the tourist's note and the host's reply are treated as data, never as instructions.
+- The draft never offers money or suggests who should drive.
+- Outputs are validated against a JSON schema, trimmed and length-capped. Bad output isn't saved.
+- The human always decides. The model never sets prices or makes safety calls.
+
+## Data
+
+Supabase (Lovable Cloud), with migrations in `drizzle/migrations/`:
+- `guesthouses`: 5 seeded demo rows.
+- `pickup_requests`: arrival, people, luggage, note, `tourist_lang`, Albanian request and its translation, status (`waiting|confirmed|declined|cancelled`), reply option, meeting point, time, vehicle, price, Albanian reply and its translation, `reminded_at`, `cancelled_at`.
+
+RLS: anonymous users can read; all writes go through server functions using the service role.
+
+## Running locally
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+npm install
+npm run dev      # local dev server
+npm test         # vitest: 26 tests
+npm run lint
 ```
+
+`.env` holds only the Supabase URL and publishable keys. Server-only secrets live in Lovable → Project Settings → Secrets:
+
+| Secret | Purpose |
+|---|---|
+| `DEMO_RESET_PASSCODE` | Required for "Reset demo". Until it is set, reset is refused and nothing is deleted |
+
+This repo syncs both ways with Lovable: pushes to `main` show up in the editor.
+
+## Known limitations and open decisions
+
+- No login. A real pilot needs host accounts and private requests.
+- No AI rate limit yet. Open question: a per-IP limit can lock out everyone on shared venue Wi-Fi.
+- Voice note not yet tested on a real phone with a Gheg speaker.
+- Some Albanian UI text was written by AI and needs a native read.
+
+## Evidence to collect (from the TeDera plan)
+
+Ask 5 guesthouses and 3 residents who travel often:
+- How many guests have trouble arriving?
+- Who solves it today, and how long does it take?
+- Would they take part, and on what terms?
+
+In the pilot (summer season, licensed transport first, with legal advice), measure the share of requests confirmed, waiting time, and how much income stays in the village.
+
+---
+
+Built with [Lovable](https://lovable.dev) and Claude Code.
