@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   arrivalParts,
   DEFAULT_ARRIVAL_POINT,
+  pickupBeforeArrival,
   REPLY_LABELS,
   REPLY_OPTIONS,
   type PickupRequest,
@@ -54,6 +55,8 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
   const [price, setPrice] = useState("");
   const [reply, setReply] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const [earlyConfirmed, setEarlyConfirmed] = useState(false);
+  const [earlyWarning, setEarlyWarning] = useState(false);
 
   const send = useServerFn(sendHostReply);
   const mutation = useMutation({
@@ -114,6 +117,12 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
       setProblem("Shkruani vendin e takimit dhe orën.");
       return;
     }
+    // An early pickup is allowed (the bus may be early) but needs a second tap.
+    if (!cannot && pickupBeforeArrival(pickupTime, request.arrivalAt) && !earlyConfirmed) {
+      setEarlyWarning(true);
+      setEarlyConfirmed(true);
+      return;
+    }
     mutation.mutate({
       data: {
         requestId: request.id,
@@ -171,7 +180,11 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
                 id={`${ids}-time`}
                 type="time"
                 value={pickupTime}
-                onChange={(event) => setPickupTime(event.target.value)}
+                onChange={(event) => {
+                  setPickupTime(event.target.value);
+                  setEarlyConfirmed(false);
+                  setEarlyWarning(false);
+                }}
                 className="h-14 text-lg"
               />
             </div>
@@ -248,6 +261,16 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
         </p>
       </div>
 
+      {earlyWarning && !cannot && (
+        <p
+          role="alert"
+          className="rounded-xl bg-demo p-3 text-base font-medium text-demo-foreground"
+        >
+          Ora e marrjes është para mbërritjes së mysafirit. Nëse është e saktë, prekni edhe një herë
+          për ta dërguar.
+        </p>
+      )}
+
       {problem && (
         <p
           role="alert"
@@ -270,7 +293,7 @@ export function ReplyForm({ request }: { request: PickupRequest }) {
         ) : (
           <>
             <Send className="size-6" aria-hidden="true" />
-            Dërgo përgjigjen
+            {earlyWarning && !cannot ? "Po, dërgoje gjithsesi" : "Dërgo përgjigjen"}
           </>
         )}
       </Button>

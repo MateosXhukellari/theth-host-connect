@@ -4,7 +4,8 @@ import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
- * Keeps the two views in sync: refetches when a request is created or answered.
+ * Keeps the two views in sync: refetches when a request is created, changed or deleted.
+ * Deletes (the demo reset) can't be filtered by id, so both views listen for all of them.
  * With a request id only that request is watched (tourist); without one, the whole inbox (host).
  */
 export function usePickupRealtime(requestId: string | null) {
@@ -44,7 +45,13 @@ export function usePickupRealtime(requestId: string | null) {
           refresh,
         );
     }
-    channel.subscribe();
+    channel
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "pickup_requests" },
+        refresh,
+      )
+      .subscribe();
 
     return () => {
       void supabase.removeChannel(channel);

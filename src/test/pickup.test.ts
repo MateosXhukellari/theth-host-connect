@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { priceLabel, replySchema } from "@/lib/pickup";
+import {
+  arrivalProblem,
+  cancelProblem,
+  canRemind,
+  createRequestSchema,
+  FAR_ARRIVAL_MESSAGE,
+  PAST_ARRIVAL_MESSAGE,
+  pickupBeforeArrival,
+  priceLabel,
+  replySchema,
+  sentAgo,
+  walkingCaution,
+} from "@/lib/pickup";
 
 const base = {
   requestId: "a0000000-0000-4000-8000-000000000001",
@@ -42,5 +54,77 @@ describe("host reply", () => {
       replySchema.safeParse({ ...base, option: "cannot", meetingPoint: "", pickupTime: "" })
         .success,
     ).toBe(true);
+  });
+});
+
+// 12 December 2026, 10:00 UTC is 11:00 in Theth (Europe/Tirane, winter time).
+const now = new Date("2026-12-12T10:00:00Z");
+
+describe("arrival time", () => {
+  it("blocks an arrival that has already passed in Theth local time", () => {
+    expect(arrivalProblem("2026-12-11T14:30", now)).toBe(PAST_ARRIVAL_MESSAGE);
+    expect(arrivalProblem("2026-12-12T10:59", now)).toBe(PAST_ARRIVAL_MESSAGE);
+  });
+
+  it("accepts today with a later time", () => {
+    expect(arrivalProblem("2026-12-12T11:00", now)).toBeNull();
+    expect(arrivalProblem("2026-12-12T18:45", now)).toBeNull();
+  });
+
+  it("limits arrivals to one year ahead", () => {
+    expect(arrivalProblem("2027-12-12T11:00", now)).toBeNull();
+    expect(arrivalProblem("2027-12-12T11:01", now)).toBe(FAR_ARRIVAL_MESSAGE);
+  });
+
+  it("rejects a past arrival sent straight to the server", () => {
+    const result = createRequestSchema.safeParse({
+      guesthouseId: "a0000000-0000-4000-8000-000000000001",
+      arrivalPoint: "Theth centre bus stop",
+      arrivalAt: "2020-06-01T14:30",
+      people: 2,
+      luggage: "small",
+      note: "",
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("pickup before arrival", () => {
+  it("flags a pickup time earlier than the arrival time, not an equal or later one", () => {
+    expect(pickupBeforeArrival("14:00", "2026-12-13T14:30:00")).toBe(true);
+    expect(pickupBeforeArrival("14:30", "2026-12-13T14:30:00")).toBe(false);
+    expect(pickupBeforeArrival("15:00", "2026-12-13T14:30:00")).toBe(false);
+  });
+});
+
+describe("cancelling", () => {
+  it("allows cancelling only a waiting or confirmed pickup", () => {
+    expect(cancelProblem("waiting")).toBeNull();
+    expect(cancelProblem("confirmed")).toBeNull();
+    expect(cancelProblem("cancelled")).not.toBeNull();
+    expect(cancelProblem("declined")).not.toBeNull();
+  });
+});
+
+describe("plan B", () => {
+  it("warns about walking for 8 km or more, or with large luggage", () => {
+    expect(walkingCaution(8, "small")).toBe("Not advised after dark or with large luggage.");
+    expect(walkingCaution(2, "large")).toBe("Not advised after dark or with large luggage.");
+    expect(walkingCaution(6, "small")).toBeNull();
+  });
+
+  it("says how long ago the request was sent", () => {
+    expect(sentAgo(0)).toBe("Sent just now");
+    expect(sentAgo(12)).toBe("Sent 12 min ago");
+  });
+
+  it("allows one reminder, only after 20 minutes without a reply", () => {
+    const createdAt = "2026-12-12T10:00:00Z";
+    const at = (minutes: number) => Date.parse(createdAt) + minutes * 60_000;
+    const waiting = { status: "waiting" as const, remindedAt: null, createdAt };
+    expect(canRemind(waiting, at(19))).toBe(false);
+    expect(canRemind(waiting, at(20))).toBe(true);
+    expect(canRemind({ ...waiting, remindedAt: "2026-12-12T10:21:00Z" }, at(40))).toBe(false);
+    expect(canRemind({ ...waiting, status: "confirmed" }, at(40))).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { BrandMark } from "./brand";
+import { ResetDemo } from "./reset-demo";
 
 export function SiteHeader() {
   return (
@@ -46,6 +47,9 @@ export function SiteFooter() {
             About the pilot
           </Link>
         </p>
+        <div className="text-muted-foreground">
+          <ResetDemo variant="link" />
+        </div>
       </div>
     </footer>
   );

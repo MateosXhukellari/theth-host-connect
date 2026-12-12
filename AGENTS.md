@@ -58,3 +58,7 @@ Common findings:
 - Tourist UI is English, host UI is Albanian (`lang="sq"`); tourist-facing fields the host types
   (meeting point, vehicle) are stored in English after translation.
 - View and active request live in the URL (`?view=`, `?request=`) so two tabs can demo both sides.
+- Status changes are guarded in the UPDATE itself (`.eq`/`.in` on `status`), not by read-then-write:
+  when host and tourist act at once, the second action must lose cleanly.
+- Time-based rules take `now` as an argument (`arrivalProblem`, `canRemind`) so they are testable;
+  components read the clock only through `useNow` or in handlers.

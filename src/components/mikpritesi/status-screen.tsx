@@ -1,11 +1,11 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
+  Ban,
   Banknote,
   Car,
   CheckCircle2,
   Clock,
   Footprints,
-  Hourglass,
   MapPin,
   RotateCcw,
   UserRound,
@@ -15,15 +15,11 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { usePickupRealtime } from "@/hooks/use-pickup-realtime";
 import { pickupRequestQuery } from "@/lib/pickup-queries";
-import {
-  arrivalParts,
-  priceLabel,
-  REPLY_LABELS,
-  walkingTime,
-  type PickupRequest,
-} from "@/lib/pickup";
+import { arrivalParts, priceLabel, REPLY_LABELS, type PickupRequest } from "@/lib/pickup";
 
 import { DemoBadge } from "./brand";
+import { CancelPickup } from "./cancel-pickup";
+import { WaitingCard, WalkingRoute } from "./waiting-card";
 
 function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
@@ -133,36 +129,30 @@ function FallbackCard({ request }: { request: PickupRequest }) {
         {guesthouse.name} on foot.
       </p>
       <div className="rounded-xl bg-accent p-4 text-accent-foreground">
-        <p className="font-display text-xl font-semibold">
-          About {walkingTime(guesthouse.walkingMinutes)} on foot · {guesthouse.distanceKm} km
-        </p>
-        <p className="mt-1 leading-relaxed">{guesthouse.walkingHint}</p>
+        <WalkingRoute request={request} />
       </div>
       <HostMessage request={request} title={`${guesthouse.hostName}'s suggestion`} />
     </section>
   );
 }
 
-function WaitingCard({ request }: { request: PickupRequest }) {
+function CancelledCard({ request }: { request: PickupRequest }) {
   return (
     <section
-      aria-labelledby="waiting-heading"
-      className="rounded-2xl border border-border bg-card p-4 shadow-card"
+      aria-labelledby="cancelled-heading"
+      className="space-y-3 rounded-2xl border-2 border-stone bg-card p-4 shadow-card"
     >
-      <div className="flex items-center gap-3">
-        <span className="relative flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
-          <Hourglass className="size-5 motion-safe:animate-pulse" aria-hidden="true" />
-        </span>
-        <h1 id="waiting-heading" className="text-2xl font-semibold">
-          Waiting for your host
+      <div className="flex flex-wrap items-center gap-2">
+        <Ban className="size-7 shrink-0 text-destructive" aria-hidden="true" />
+        <h1 id="cancelled-heading" className="text-2xl font-semibold">
+          You cancelled this pickup
         </h1>
+        <DemoBadge />
       </div>
-      <p className="mt-3 text-muted-foreground">
-        {request.guesthouse.hostName} at {request.guesthouse.name} has your message. This page
-        updates by itself as soon as they answer.
-      </p>
-      <p className="mt-3 rounded-xl bg-secondary p-3 text-sm text-secondary-foreground">
-        Demo tip: switch to <strong>Host view</strong> at the top to answer as the host.
+      <p className="text-muted-foreground">
+        {request.guesthouse.hostName} at {request.guesthouse.name} can see that you no longer need a
+        pickup{request.replyOption ? ", so nobody will drive out for you" : ""}. If your plans
+        change again, send a new request.
       </p>
     </section>
   );
@@ -173,7 +163,10 @@ export function StatusScreen({ requestId, onReset }: { requestId: string; onRese
   const { data: request } = useSuspenseQuery({
     ...pickupRequestQuery(requestId),
     // Safety net for a dropped live connection while the tourist waits.
-    refetchInterval: (query) => (query.state.data?.status === "waiting" ? 15_000 : false),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === "waiting" || status === "confirmed" ? 15_000 : false;
+    },
   });
 
   if (!request) {
@@ -195,6 +188,7 @@ export function StatusScreen({ requestId, onReset }: { requestId: string; onRese
       {request.status === "waiting" && <WaitingCard request={request} />}
       {request.status === "confirmed" && <ConfirmationCard request={request} />}
       {request.status === "declined" && <FallbackCard request={request} />}
+      {request.status === "cancelled" && <CancelledCard request={request} />}
 
       <section
         aria-labelledby="message-heading"
@@ -223,6 +217,10 @@ export function StatusScreen({ requestId, onReset }: { requestId: string; onRese
           <p className="mt-1 text-base leading-relaxed">{request.requestEn}</p>
         </div>
       </section>
+
+      {(request.status === "waiting" || request.status === "confirmed") && (
+        <CancelPickup request={request} />
+      )}
 
       <Button variant="outline" size="xl" className="w-full" onClick={onReset}>
         <RotateCcw aria-hidden="true" />

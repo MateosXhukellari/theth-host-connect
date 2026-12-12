@@ -16,7 +16,10 @@ import {
   luggageSchema,
   replyOptionSchema,
   statusSchema,
+  cancelProblem,
+  REMINDER_AFTER_MINUTES,
   type ActionResult,
+  type ResetResult,
   type CreateRequestInput,
   type Guesthouse,
   type PickupRequest,
@@ -24,7 +27,7 @@ import {
 } from "./pickup";
 
 const REQUEST_COLUMNS =
-  "id, arrival_point, arrival_at, people, luggage, note, request_sq, request_en, status, reply_option, meeting_point, pickup_time, vehicle, price_lek, reply_sq, reply_en, created_at, guesthouses(id, name, host_name, distance_km, walking_minutes, walking_hint)";
+  "id, arrival_point, arrival_at, people, luggage, note, request_sq, request_en, status, reply_option, meeting_point, pickup_time, vehicle, price_lek, reply_sq, reply_en, created_at, reminded_at, cancelled_at, guesthouses(id, name, host_name, distance_km, walking_minutes, walking_hint)";
 
 /** Read-only client for the public demo data; RLS allows anonymous SELECT only. */
 function publicClient() {
@@ -81,6 +84,8 @@ type RequestRow = Pick<
   | "reply_sq"
   | "reply_en"
   | "created_at"
+  | "reminded_at"
+  | "cancelled_at"
 > & { guesthouses: GuesthouseRow };
 
 function toRequest(row: RequestRow): PickupRequest {
@@ -103,6 +108,8 @@ function toRequest(row: RequestRow): PickupRequest {
     replySq: row.reply_sq,
     replyEn: row.reply_en,
     createdAt: row.created_at,
+    remindedAt: row.reminded_at,
+    cancelledAt: row.cancelled_at,
   };
 }
 
@@ -324,6 +331,78 @@ export async function replyToPickupRequest(input: ReplyInput): Promise<ActionRes
     .select("id")
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!data) return { ok: false, message: "Kësaj kërkese i është dhënë tashmë përgjigje." };
+  if (!data) {
+    // The update only wins while the request is still waiting, so a simultaneous cancel loses cleanly.
+    const current = await fetchRequest(input.requestId);
+    return {
+      ok: false,
+      message:
+        current?.status === "cancelled"
+          ? "Mysafiri e anuloi këtë kërkesë. Përgjigjja nuk u dërgua."
+          : current
+            ? "Kësaj kërkese i është dhënë tashmë përgjigje."
+            : "Kjo kërkesë nuk ekziston më.",
+    };
+  }
   return { ok: true, id: data.id };
+}
+
+const GONE = "This request no longer exists.";
+
+export async function cancelPickupRequest(id: string): Promise<ActionResult> {
+  const { data, error } = await supabaseAdmin
+    .from("pickup_requests")
+    .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+    .eq("id", id)
+    .in("status", ["waiting", "confirmed"])
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data) return { ok: true, id: data.id };
+  const current = await fetchRequest(id);
+  if (!current) return { ok: false, message: GONE };
+  return {
+    ok: false,
+    message: cancelProblem(current.status) ?? "The pickup could not be cancelled. Try again.",
+  };
+}
+
+export async function remindHost(id: string): Promise<ActionResult> {
+  const cutoff = new Date(Date.now() - REMINDER_AFTER_MINUTES * 60_000).toISOString();
+  const { data, error } = await supabaseAdmin
+    .from("pickup_requests")
+    .update({ reminded_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "waiting")
+    .is("reminded_at", null)
+    .lte("created_at", cutoff)
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data) return { ok: true, id: data.id };
+  const current = await fetchRequest(id);
+  if (!current) return { ok: false, message: GONE };
+  if (current.status !== "waiting") {
+    return { ok: false, message: "Your host has already answered, so no reminder is needed." };
+  }
+  if (current.remindedAt !== null) {
+    return { ok: false, message: "You have already reminded your host. One reminder per request." };
+  }
+  return {
+    ok: false,
+    message: `You can remind your host ${REMINDER_AFTER_MINUTES} minutes after sending your request.`,
+  };
+}
+
+/** Clears every demo pickup request; guesthouses are kept. */
+export async function resetDemoRequests(): Promise<ResetResult> {
+  const { error, count } = await supabaseAdmin
+    .from("pickup_requests")
+    .delete({ count: "exact" })
+    .not("id", "is", null);
+  if (error) {
+    console.error("Demo reset failed", error.message);
+    return { ok: false, message: "The demo could not be reset. Please try again." };
+  }
+  return { ok: true, removed: count ?? 0 };
 }

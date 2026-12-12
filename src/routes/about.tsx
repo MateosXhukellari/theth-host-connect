@@ -3,6 +3,7 @@ import { ArrowLeft, Car, Handshake, UserCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { DemoBadge } from "@/components/mikpritesi/brand";
+import { ResetDemo } from "@/components/mikpritesi/reset-demo";
 
 const title = "About the pilot — Mikpritësi";
 const description =
@@ -119,6 +120,14 @@ function About() {
           guesthouses, their hosts, distances, walking times and every price are made up. There is
           no sign-in, so anyone with the link can see and answer the demo requests.
         </p>
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-card">
+        <h2 className="text-xl font-semibold">Before the pitch</h2>
+        <p className="leading-relaxed text-muted-foreground">
+          Clear the test requests so the host inbox starts empty. The five demo guesthouses stay.
+        </p>
+        <ResetDemo variant="button" />
       </section>
     </main>
   );

@@ -52,6 +52,7 @@ export type Database = {
         Row: {
           arrival_at: string
           arrival_point: string
+          cancelled_at: string | null
           created_at: string
           guesthouse_id: string
           id: string
@@ -61,6 +62,7 @@ export type Database = {
           people: number
           pickup_time: string | null
           price_lek: number | null
+          reminded_at: string | null
           replied_at: string | null
           reply_en: string | null
           reply_option: string | null
@@ -74,6 +76,7 @@ export type Database = {
         Insert: {
           arrival_at: string
           arrival_point: string
+          cancelled_at?: string | null
           created_at?: string
           guesthouse_id: string
           id?: string
@@ -83,6 +86,7 @@ export type Database = {
           people: number
           pickup_time?: string | null
           price_lek?: number | null
+          reminded_at?: string | null
           replied_at?: string | null
           reply_en?: string | null
           reply_option?: string | null
@@ -95,6 +99,7 @@ export type Database = {
         Update: {
           arrival_at?: string
           arrival_point?: string
+          cancelled_at?: string | null
           created_at?: string
           guesthouse_id?: string
           id?: string
@@ -104,6 +109,7 @@ export type Database = {
           people?: number
           pickup_time?: string | null
           price_lek?: number | null
+          reminded_at?: string | null
           replied_at?: string | null
           reply_en?: string | null
           reply_option?: string | null

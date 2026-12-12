@@ -3,11 +3,14 @@ import { z } from "zod";
 
 import { createRequestSchema, replySchema } from "./pickup";
 import {
+  cancelPickupRequest,
   createPickupRequest,
   fetchGuesthouses,
   fetchInbox,
   fetchRequest,
+  remindHost,
   replyToPickupRequest,
+  resetDemoRequests,
 } from "./pickup.server";
 
 export const getGuesthouses = createServerFn({ method: "GET" }).handler(async () =>
@@ -27,3 +30,15 @@ export const askHost = createServerFn({ method: "POST" })
 export const sendHostReply = createServerFn({ method: "POST" })
   .inputValidator((data) => replySchema.parse(data))
   .handler(async ({ data }) => replyToPickupRequest(data));
+
+export const cancelPickup = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({ id: z.uuid() }).parse(data))
+  .handler(async ({ data }) => cancelPickupRequest(data.id));
+
+export const sendReminder = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({ id: z.uuid() }).parse(data))
+  .handler(async ({ data }) => remindHost(data.id));
+
+export const resetDemo = createServerFn({ method: "POST" }).handler(async () =>
+  resetDemoRequests(),
+);

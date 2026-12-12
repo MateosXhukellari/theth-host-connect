@@ -7,7 +7,7 @@ export type ReplyOption = z.infer<typeof replyOptionSchema>;
 export const luggageSchema = z.enum(["small", "large"]);
 export type Luggage = z.infer<typeof luggageSchema>;
 
-export const statusSchema = z.enum(["waiting", "confirmed", "declined"]);
+export const statusSchema = z.enum(["waiting", "confirmed", "declined", "cancelled"]);
 export type RequestStatus = z.infer<typeof statusSchema>;
 
 export const DEFAULT_ARRIVAL_POINT = "Theth centre bus stop";
@@ -40,16 +40,75 @@ export interface PickupRequest {
   replySq: string | null;
   replyEn: string | null;
   createdAt: string;
+  remindedAt: string | null;
+  cancelledAt: string | null;
 }
 
-export const createRequestSchema = z.object({
-  guesthouseId: z.uuid(),
-  arrivalPoint: z.string().trim().min(2).max(120),
-  arrivalAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
-  people: z.number().int().min(1).max(20),
-  luggage: luggageSchema,
-  note: z.string().trim().max(500),
-});
+export const PAST_ARRIVAL_MESSAGE = "Pick an arrival time that hasn't passed yet.";
+export const FAR_ARRIVAL_MESSAGE = "Pick an arrival within the next year.";
+
+/** The current local time in Theth as "YYYY-MM-DDTHH:MM"; arrivals are entered in that time. */
+export function tiraneNow(now: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Tirane",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
+/** The latest arrival we accept: one year after the given Theth local time. */
+export function latestArrival(current: string): string {
+  return `${Number(current.slice(0, 4)) + 1}${current.slice(4)}`;
+}
+
+/** Moves a "YYYY-MM-DD" date by whole days. */
+export function shiftDate(date: string, days: number): string {
+  const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * Why an arrival ("YYYY-MM-DDTHH:MM", Theth local time) can't be used, or null when it is fine:
+ * it must be a real date, not in the past, and at most one year ahead.
+ */
+export function arrivalProblem(arrivalAt: string, now: Date): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(arrivalAt);
+  if (!match) return "Pick a real date and time.";
+  const [year, month, day, hour, minute] = match.slice(1).map(Number);
+  const real = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1));
+  if (
+    real.getUTCMonth() !== (month ?? 1) - 1 ||
+    real.getUTCDate() !== day ||
+    (hour ?? 99) > 23 ||
+    (minute ?? 99) > 59
+  ) {
+    return "Pick a real date and time.";
+  }
+  const current = tiraneNow(now);
+  if (arrivalAt < current) return PAST_ARRIVAL_MESSAGE;
+  if (arrivalAt > latestArrival(current)) return FAR_ARRIVAL_MESSAGE;
+  return null;
+}
+
+export const createRequestSchema = z
+  .object({
+    guesthouseId: z.uuid(),
+    arrivalPoint: z.string().trim().min(2).max(120),
+    arrivalAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+    people: z.number().int().min(1).max(20),
+    luggage: luggageSchema,
+    note: z.string().trim().max(500),
+  })
+  .superRefine((value, context) => {
+    const problem = arrivalProblem(value.arrivalAt, new Date());
+    if (problem) context.addIssue({ code: "custom", path: ["arrivalAt"], message: problem });
+  });
 export type CreateRequestInput = z.infer<typeof createRequestSchema>;
 
 export const replySchema = z
@@ -71,6 +130,7 @@ export const replySchema = z
 export type ReplyInput = z.infer<typeof replySchema>;
 
 export type ActionResult = { ok: true; id: string } | { ok: false; message: string };
+export type ResetResult = { ok: true; removed: number } | { ok: false; message: string };
 
 /** Host-side (Albanian) labels and tourist-side (English) meaning for each one-tap reply. */
 export const REPLY_LABELS: Record<ReplyOption, { sq: string; sqHint: string; en: string }> = {
@@ -188,4 +248,57 @@ export function walkingTime(minutes: number): string {
   const rest = minutes % 60;
   if (hours === 0) return `${rest} min`;
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
+/** True when the host's pickup time (HH:MM) is earlier than the guest's arrival that day. */
+export function pickupBeforeArrival(pickupTime: string, arrivalAt: string): boolean {
+  const arrival = arrivalParts(arrivalAt, "sq").time;
+  return /^\d{2}:\d{2}$/.test(pickupTime) && arrival !== "" && pickupTime < arrival;
+}
+
+/** Only a waiting or confirmed pickup can be cancelled; otherwise the reason shown to the tourist. */
+export function cancelProblem(status: RequestStatus): string | null {
+  switch (status) {
+    case "waiting":
+    case "confirmed":
+      return null;
+    case "cancelled":
+      return "This pickup is already cancelled.";
+    case "declined":
+      return "Your host already answered that nobody can come, so there is nothing to cancel.";
+  }
+}
+
+const WALKING_CAUTION = "Not advised after dark or with large luggage.";
+
+/** Long walks (8 km or more) and large luggage get a caution next to the walking fallback. */
+export function walkingCaution(distanceKm: number, luggage: Luggage): string | null {
+  return distanceKm >= 8 || luggage === "large" ? WALKING_CAUTION : null;
+}
+
+/** The route hint without the caution sentence, which is shown separately by rule. */
+export function routeHint(hint: string): string {
+  return hint.replace(WALKING_CAUTION, "").trim();
+}
+
+export const REMINDER_AFTER_MINUTES = 20;
+
+export function minutesSince(iso: string, nowMs: number): number {
+  return Math.max(0, Math.floor((nowMs - Date.parse(iso)) / 60_000));
+}
+
+export function sentAgo(minutes: number): string {
+  return minutes < 1 ? "Sent just now" : `Sent ${walkingTime(minutes)} ago`;
+}
+
+/** One reminder per request, only while waiting and only after 20 minutes without a reply. */
+export function canRemind(
+  request: Pick<PickupRequest, "status" | "remindedAt" | "createdAt">,
+  nowMs: number,
+): boolean {
+  return (
+    request.status === "waiting" &&
+    request.remindedAt === null &&
+    minutesSince(request.createdAt, nowMs) >= REMINDER_AFTER_MINUTES
+  );
 }

@@ -7,7 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { DEFAULT_ARRIVAL_POINT, type Guesthouse, type Luggage } from "@/lib/pickup";
+import {
+  arrivalProblem,
+  DEFAULT_ARRIVAL_POINT,
+  latestArrival,
+  shiftDate,
+  tiraneNow,
+  type Guesthouse,
+  type Luggage,
+} from "@/lib/pickup";
 import { askHost } from "@/lib/pickup.functions";
 import { cn } from "@/lib/utils";
 
@@ -17,14 +25,6 @@ const LUGGAGE: { value: Luggage; label: string; hint: string }[] = [
   { value: "small", label: "Small", hint: "Backpacks, day bags" },
   { value: "large", label: "Large", hint: "Suitcases, big rucksacks" },
 ];
-
-function tomorrow(): string {
-  const date = new Date();
-  date.setDate(date.getDate() + 1);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
 
 export function RequestForm({
   guesthouse,
@@ -43,10 +43,13 @@ export function RequestForm({
   const [luggage, setLuggage] = useState<Luggage>("small");
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const [dateRange, setDateRange] = useState<{ min: string; max: string } | null>(null);
 
   // The clock is read after mount so the server and the browser render the same form.
   useEffect(() => {
-    setDate((current) => (current === "" ? tomorrow() : current));
+    const today = tiraneNow(new Date()).slice(0, 10);
+    setDateRange({ min: today, max: latestArrival(today) });
+    setDate((current) => (current === "" ? shiftDate(today, 1) : current));
   }, []);
 
   const ask = useServerFn(askHost);
@@ -64,6 +67,11 @@ export function RequestForm({
     setProblem(null);
     if (arrivalPoint.trim().length < 2 || date === "" || time === "") {
       setProblem("Please fill in where and when you arrive.");
+      return;
+    }
+    const arrivalIssue = arrivalProblem(`${date}T${time}`, new Date());
+    if (arrivalIssue) {
+      setProblem(arrivalIssue);
       return;
     }
     mutation.mutate({
@@ -126,6 +134,8 @@ export function RequestForm({
             <Input
               id={`${ids}-date`}
               type="date"
+              min={dateRange?.min}
+              max={dateRange?.max}
               value={date}
               onChange={(event) => setDate(event.target.value)}
               required
