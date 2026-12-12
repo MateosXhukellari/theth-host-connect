@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { BackupGuesthouse, LicensedDriver, TierEvent } from "./ladder";
+
 export const REPLY_OPTIONS = ["host", "driver", "neighbour", "cannot"] as const;
 export const replyOptionSchema = z.enum(REPLY_OPTIONS);
 export type ReplyOption = z.infer<typeof replyOptionSchema>;
@@ -7,8 +9,18 @@ export type ReplyOption = z.infer<typeof replyOptionSchema>;
 export const luggageSchema = z.enum(["small", "large"]);
 export type Luggage = z.infer<typeof luggageSchema>;
 
-export const statusSchema = z.enum(["waiting", "confirmed", "declined", "cancelled"]);
+export const statusSchema = z.enum([
+  "waiting",
+  "confirmed",
+  "declined",
+  "cancelled",
+  "unconfirmed",
+]);
 export type RequestStatus = z.infer<typeof statusSchema>;
+
+/** Step of the backup ladder: 1 own host, 2 neighbouring guesthouse, 3 licensed driver. */
+export const tierSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+export type Tier = z.infer<typeof tierSchema>;
 
 /** Languages a tourist can read the AI-produced texts in. The UI chrome stays English. */
 export const TOURIST_LANGS = [
@@ -60,6 +72,7 @@ export interface Guesthouse {
   distanceKm: number;
   walkingMinutes: number;
   walkingHint: string;
+  backupId: string | null;
 }
 
 export interface PickupRequest {
@@ -84,6 +97,11 @@ export interface PickupRequest {
   createdAt: string;
   remindedAt: string | null;
   cancelledAt: string | null;
+  /** The ladder step now responsible, what happened so far, and who the backups are. */
+  tier: Tier;
+  history: TierEvent[];
+  backup: BackupGuesthouse | null;
+  driver: LicensedDriver | null;
 }
 
 export const PAST_ARRIVAL_MESSAGE = "Pick an arrival time that hasn't passed yet.";
@@ -157,6 +175,7 @@ export type CreateRequestInput = z.infer<typeof createRequestSchema>;
 export const replySchema = z
   .object({
     requestId: z.uuid(),
+    tier: tierSchema,
     option: replyOptionSchema,
     meetingPoint: z.string().trim().max(120),
     pickupTime: z.string().trim().max(5),
@@ -173,6 +192,12 @@ export const replySchema = z
 export type ReplyInput = z.infer<typeof replySchema>;
 
 export type ActionResult = { ok: true; id: string } | { ok: false; message: string };
+export const withdrawSchema = z.object({
+  requestId: z.uuid(),
+  reasonSq: z.string().trim().max(300),
+});
+export type WithdrawInput = z.infer<typeof withdrawSchema>;
+
 export const resetSchema = z.object({ passcode: z.string().max(200) });
 export type ResetResult = { ok: true; removed: number } | { ok: false; message: string };
 
@@ -310,6 +335,8 @@ export function cancelProblem(status: RequestStatus): string | null {
       return "This pickup is already cancelled.";
     case "declined":
       return "Your host already answered that nobody can come, so there is nothing to cancel.";
+    case "unconfirmed":
+      return "No pickup is arranged, so there is nothing to cancel.";
   }
 }
 

@@ -11,17 +11,16 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 
+import { parseHistory, type LicensedDriver } from "./ladder";
 import {
   arrivalParts,
-  defaultReplySq,
+  tierSchema,
   luggageSchema,
   replyOptionSchema,
   statusSchema,
-  cancelProblem,
   draftOutputSchema,
   touristLang,
   touristLangSchema,
-  translationOutputSchema,
   REMINDER_AFTER_MINUTES,
   MAX_REPLY_CHARS,
   voiceExtension,
@@ -31,11 +30,10 @@ import {
   type CreateRequestInput,
   type Guesthouse,
   type PickupRequest,
-  type ReplyInput,
 } from "./pickup";
 
 const REQUEST_COLUMNS =
-  "id, arrival_point, arrival_at, people, luggage, note, request_sq, request_en, status, reply_option, meeting_point, pickup_time, vehicle, price_lek, reply_sq, reply_en, tourist_lang, created_at, reminded_at, cancelled_at, guesthouses(id, name, host_name, distance_km, walking_minutes, walking_hint)";
+  "id, arrival_point, arrival_at, people, luggage, note, request_sq, request_en, status, reply_option, meeting_point, pickup_time, vehicle, price_lek, reply_sq, reply_en, tourist_lang, created_at, reminded_at, cancelled_at, tier, tier_history, guesthouses(id, name, host_name, distance_km, walking_minutes, walking_hint, backup_guesthouse_id)";
 
 /** Read-only client for the public demo data; RLS allows anonymous SELECT only. */
 function publicClient() {
@@ -59,7 +57,13 @@ function publicClient() {
 
 type GuesthouseRow = Pick<
   Database["public"]["Tables"]["guesthouses"]["Row"],
-  "id" | "name" | "host_name" | "distance_km" | "walking_minutes" | "walking_hint"
+  | "id"
+  | "name"
+  | "host_name"
+  | "distance_km"
+  | "walking_minutes"
+  | "walking_hint"
+  | "backup_guesthouse_id"
 >;
 
 function toGuesthouse(row: GuesthouseRow): Guesthouse {
@@ -70,6 +74,7 @@ function toGuesthouse(row: GuesthouseRow): Guesthouse {
     distanceKm: row.distance_km,
     walkingMinutes: row.walking_minutes,
     walkingHint: row.walking_hint,
+    backupId: row.backup_guesthouse_id,
   };
 }
 
@@ -95,12 +100,54 @@ type RequestRow = Pick<
   | "created_at"
   | "reminded_at"
   | "cancelled_at"
+  | "tier"
+  | "tier_history"
 > & { guesthouses: GuesthouseRow };
 
-function toRequest(row: RequestRow): PickupRequest {
+/** The backup guesthouses and the licensed driver every request's ladder refers to. */
+interface Ladder {
+  guesthouses: Map<string, Guesthouse>;
+  driver: LicensedDriver | null;
+}
+
+const GUESTHOUSE_COLUMNS =
+  "id, name, host_name, distance_km, walking_minutes, walking_hint, backup_guesthouse_id";
+
+async function loadLadder(): Promise<Ladder> {
+  const client = publicClient();
+  const [guesthouses, drivers] = await Promise.all([
+    client.from("guesthouses").select(GUESTHOUSE_COLUMNS),
+    client
+      .from("licensed_drivers")
+      .select("name, vehicle, price_lek")
+      .order("sort_order")
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (guesthouses.error) throw new Error(guesthouses.error.message);
+  if (drivers.error) throw new Error(drivers.error.message);
   return {
+    guesthouses: new Map(guesthouses.data.map((row) => [row.id, toGuesthouse(row)])),
+    driver: drivers.data
+      ? {
+          name: drivers.data.name,
+          vehicle: drivers.data.vehicle,
+          priceLek: drivers.data.price_lek,
+        }
+      : null,
+  };
+}
+
+function toRequest(row: RequestRow, ladder: Ladder): PickupRequest {
+  const guesthouse = toGuesthouse(row.guesthouses);
+  const backup = guesthouse.backupId ? ladder.guesthouses.get(guesthouse.backupId) : undefined;
+  return {
+    tier: tierSchema.catch(1).parse(row.tier),
+    history: parseHistory(row.tier_history),
+    backup: backup ? { id: backup.id, name: backup.name, hostName: backup.hostName } : null,
+    driver: ladder.driver,
     id: row.id,
-    guesthouse: toGuesthouse(row.guesthouses),
+    guesthouse,
     arrivalPoint: row.arrival_point,
     arrivalAt: row.arrival_at,
     people: row.people,
@@ -126,34 +173,36 @@ function toRequest(row: RequestRow): PickupRequest {
 export async function fetchGuesthouses(): Promise<Guesthouse[]> {
   const { data, error } = await publicClient()
     .from("guesthouses")
-    .select("id, name, host_name, distance_km, walking_minutes, walking_hint")
+    .select(GUESTHOUSE_COLUMNS)
     .order("sort_order");
   if (error) throw new Error(error.message);
   return data.map(toGuesthouse);
 }
 
 export async function fetchRequest(id: string): Promise<PickupRequest | null> {
-  const { data, error } = await publicClient()
-    .from("pickup_requests")
-    .select(REQUEST_COLUMNS)
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data, error }, ladder] = await Promise.all([
+    publicClient().from("pickup_requests").select(REQUEST_COLUMNS).eq("id", id).maybeSingle(),
+    loadLadder(),
+  ]);
   if (error) throw new Error(error.message);
-  return data ? toRequest(data) : null;
+  return data ? toRequest(data, ladder) : null;
 }
 
 export async function fetchInbox(): Promise<PickupRequest[]> {
-  const { data, error } = await publicClient()
-    .from("pickup_requests")
-    .select(REQUEST_COLUMNS)
-    .order("created_at", { ascending: false })
-    .limit(50);
+  const [{ data, error }, ladder] = await Promise.all([
+    publicClient()
+      .from("pickup_requests")
+      .select(REQUEST_COLUMNS)
+      .order("created_at", { ascending: false })
+      .limit(50),
+    loadLadder(),
+  ]);
   if (error) throw new Error(error.message);
-  return data.map(toRequest);
+  return data.map((row) => toRequest(row, ladder));
 }
 
 /** Runs one structured text generation and returns the parsed JSON, read from the stream. */
-async function generateJson<Shape>(
+export async function generateJson<Shape>(
   name: string,
   instructions: string,
   input: string,
@@ -173,7 +222,7 @@ async function generateJson<Shape>(
   return shape.parse(JSON.parse(text));
 }
 
-function aiFailure(error: unknown, lang: "en" | "sq"): ActionResult {
+export function aiFailure(error: unknown, lang: "en" | "sq"): ActionResult {
   if (error instanceof GatewayError) {
     console.error("AI gateway error", error.code, error.httpStatus, error.ids);
   } else {
@@ -219,7 +268,7 @@ Write the request IN ALBANIAN, addressed to the host by first name.
 Then give the meaning IN ${language.toUpperCase()}: a faithful, plain translation into ${language} of the Albanian message you wrote, nothing more. Keep names, place names and times exactly.`;
 }
 
-function translateInstructions(language: string): string {
+export function translateInstructions(language: string): string {
   return `You translate a reply from an Albanian guesthouse host in Theth into ${language} for their guest.
 - Translate; do not rewrite. Keep the host's own voice, order, warmth and level of detail.
 - The ${language} should be warm and clear, and easy to read.
@@ -282,6 +331,15 @@ export async function createPickupRequest(input: CreateRequestInput): Promise<Ac
       tourist_lang: input.touristLang,
       request_sq: draft.albanian,
       request_en: draft.meaning,
+      tier_history: [
+        {
+          tier: 1,
+          role: "host",
+          who: guesthouse.host_name,
+          event: "asked",
+          at: new Date().toISOString(),
+        },
+      ],
     })
     .select("id")
     .single();
@@ -289,101 +347,7 @@ export async function createPickupRequest(input: CreateRequestInput): Promise<Ac
   return { ok: true, id: data.id };
 }
 
-export async function replyToPickupRequest(input: ReplyInput): Promise<ActionResult> {
-  const cannot = input.option === "cannot";
-  const replySq =
-    input.replySq === ""
-      ? defaultReplySq(input.option, input.meetingPoint, input.pickupTime)
-      : input.replySq;
-
-  const { data: target, error: targetError } = await publicClient()
-    .from("pickup_requests")
-    .select("tourist_lang")
-    .eq("id", input.requestId)
-    .maybeSingle();
-  if (targetError) throw new Error(targetError.message);
-  if (!target) return { ok: false, message: "Kjo kërkesë nuk ekziston më." };
-  const language = touristLang(touristLangSchema.catch("en").parse(target.tourist_lang)).name;
-
-  let translation: z.infer<typeof translationOutputSchema>;
-  try {
-    translation = await generateJson(
-      "host_reply_translation",
-      translateInstructions(language),
-      [
-        `Host's reply:\n${replySq}`,
-        `Meeting point: ${cannot ? "" : input.meetingPoint}`,
-        `Vehicle: ${cannot ? "" : input.vehicle}`,
-      ].join("\n\n"),
-      {
-        type: "object",
-        properties: {
-          translation: { type: "string" },
-          meeting_point: { type: "string" },
-          vehicle: { type: "string" },
-        },
-        required: ["translation", "meeting_point", "vehicle"],
-        additionalProperties: false,
-      },
-      translationOutputSchema,
-    );
-  } catch (error) {
-    return aiFailure(error, "sq");
-  }
-
-  const { data, error } = await supabaseAdmin
-    .from("pickup_requests")
-    .update({
-      status: cannot ? "declined" : "confirmed",
-      reply_option: input.option,
-      meeting_point: cannot ? null : translation.meeting_point || input.meetingPoint,
-      pickup_time: cannot ? null : input.pickupTime,
-      vehicle: cannot || input.vehicle === "" ? null : translation.vehicle || input.vehicle,
-      price_lek: cannot ? null : input.priceLek,
-      reply_sq: replySq,
-      reply_en: translation.translation,
-      replied_at: new Date().toISOString(),
-    })
-    .eq("id", input.requestId)
-    .eq("status", "waiting")
-    .select("id")
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) {
-    // The update only wins while the request is still waiting, so a simultaneous cancel loses cleanly.
-    const current = await fetchRequest(input.requestId);
-    return {
-      ok: false,
-      message:
-        current?.status === "cancelled"
-          ? "Mysafiri e anuloi këtë kërkesë. Përgjigjja nuk u dërgua."
-          : current
-            ? "Kësaj kërkese i është dhënë tashmë përgjigje."
-            : "Kjo kërkesë nuk ekziston më.",
-    };
-  }
-  return { ok: true, id: data.id };
-}
-
-const GONE = "This request no longer exists.";
-
-export async function cancelPickupRequest(id: string): Promise<ActionResult> {
-  const { data, error } = await supabaseAdmin
-    .from("pickup_requests")
-    .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
-    .eq("id", id)
-    .in("status", ["waiting", "confirmed"])
-    .select("id")
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (data) return { ok: true, id: data.id };
-  const current = await fetchRequest(id);
-  if (!current) return { ok: false, message: GONE };
-  return {
-    ok: false,
-    message: cancelProblem(current.status) ?? "The pickup could not be cancelled. Try again.",
-  };
-}
+export const GONE = "This request no longer exists.";
 
 export async function remindHost(id: string): Promise<ActionResult> {
   const cutoff = new Date(Date.now() - REMINDER_AFTER_MINUTES * 60_000).toISOString();

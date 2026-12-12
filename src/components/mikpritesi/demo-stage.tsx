@@ -7,11 +7,13 @@ import { cn } from "@/lib/utils";
  * frame styling disappears and the content sits in the page like the normal single view.
  */
 function PhoneFrame({
+  side,
   label,
   hint,
   wideOnly = false,
   children,
 }: {
+  side: "tourist" | "host";
   label: string;
   hint: string;
   wideOnly?: boolean;
@@ -25,7 +27,7 @@ function PhoneFrame({
       </p>
       <div className="min-[1200px]:mx-auto min-[1200px]:w-[26.5rem] min-[1200px]:overflow-hidden min-[1200px]:rounded-[2.75rem] min-[1200px]:border-[10px] min-[1200px]:border-foreground min-[1200px]:bg-background min-[1200px]:shadow-card">
         <div
-          data-phone-frame=""
+          data-phone-frame={side}
           className="min-[1200px]:h-[max(30rem,calc(100dvh-13rem))] min-[1200px]:overflow-y-auto min-[1200px]:overscroll-contain min-[1200px]:px-4 min-[1200px]:py-6"
         >
           {children}
@@ -39,10 +41,10 @@ function PhoneFrame({
 export function DemoStage({ tourist, host }: { tourist: ReactNode; host: ReactNode }) {
   return (
     <main className="mx-auto max-w-xl px-4 py-6 min-[1200px]:grid min-[1200px]:max-w-[62rem] min-[1200px]:grid-cols-2 min-[1200px]:gap-10">
-      <PhoneFrame label="Tourist" hint="at the bus stop">
+      <PhoneFrame side="tourist" label="Tourist" hint="at the bus stop">
         {tourist}
       </PhoneFrame>
-      <PhoneFrame label="Host" hint="at the guesthouse" wideOnly>
+      <PhoneFrame side="host" label="Host" hint="at the guesthouse" wideOnly>
         {host}
       </PhoneFrame>
     </main>

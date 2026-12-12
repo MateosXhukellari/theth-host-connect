@@ -10,6 +10,9 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    // The router carries a nested scroller's position over to the next page; the tourist's demo
+    // phone frame must start each step (form, status) at the top instead.
+    scrollToTopSelectors: ['[data-phone-frame="tourist"]'],
     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,
   });

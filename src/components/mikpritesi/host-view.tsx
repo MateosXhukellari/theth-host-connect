@@ -5,7 +5,9 @@ import {
   Briefcase,
   CalendarClock,
   CheckCircle2,
+  Forward,
   Inbox,
+  TriangleAlert,
   Languages,
   MapPin,
   Users,
@@ -15,6 +17,14 @@ import { ARRIVAL_CLASS, useArrivals } from "@/hooks/use-arrivals";
 import { useHostFilter } from "@/hooks/use-host-filter";
 import { usePickupRealtime } from "@/hooks/use-pickup-realtime";
 import { inboxQuery } from "@/lib/pickup-queries";
+import {
+  DRIVER_INBOX,
+  inboxesOf,
+  lastFailure,
+  responderAt,
+  TIER_LABELS,
+  type Responder,
+} from "@/lib/ladder";
 import {
   arrivalParts,
   formatLek,
@@ -27,6 +37,7 @@ import { cn } from "@/lib/utils";
 
 import { DemoBadge } from "./brand";
 import { hostArrivalPoint, ReplyForm } from "./reply-form";
+import { WithdrawPickup } from "./withdraw-pickup";
 
 function CancelledNotice({ request }: { request: PickupRequest }) {
   const hadConfirmed = request.replyOption !== null && request.replyOption !== "cannot";
@@ -60,9 +71,83 @@ function CancelledNotice({ request }: { request: PickupRequest }) {
   );
 }
 
-function RequestCard({ request, fresh }: { request: PickupRequest; fresh: boolean }) {
+function responderName(responder: Responder): string {
+  return responder.place ? `${responder.name} (${responder.place})` : responder.name;
+}
+
+/** What the card shows below the guest's message, depending on the state and on who is looking. */
+function CardState({ request, canAct }: { request: PickupRequest; canAct: boolean }) {
+  const responder = responderAt(request.tier, request);
+  if (request.status === "cancelled") return <CancelledNotice request={request} />;
+  if (request.status === "unconfirmed") {
+    return (
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-xl border-2 border-destructive bg-destructive/10 p-4">
+        <TriangleAlert className="size-7 text-destructive" aria-hidden="true" />
+        <div className="min-w-0 space-y-1">
+          <p className="text-xl font-bold text-destructive">Asnjë nuk mundi</p>
+          <p className="text-lg">
+            Mysafiri e di që nuk ka marrje të konfirmuar dhe sheh rrugën në këmbë.
+          </p>
+        </div>
+      </div>
+    );
+  }
+  if (!canAct && (request.status === "waiting" || request.status === "confirmed")) {
+    return (
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-xl bg-secondary p-4 text-secondary-foreground">
+        <Forward className="size-6" aria-hidden="true" />
+        <div className="min-w-0 space-y-1">
+          <p className="text-lg font-bold">
+            {request.status === "confirmed" ? "E mori përsipër" : "Kaloi te"}:{" "}
+            {responderName(responder)}
+          </p>
+          <p>
+            {request.status === "confirmed" && request.pickupTime
+              ? `Ora ${request.pickupTime}. `
+              : ""}
+            Nuk keni nevojë të bëni asgjë.
+          </p>
+        </div>
+      </div>
+    );
+  }
+  // A new step gets a fresh form: the next responder must not inherit the last one's answer.
+  if (request.status === "waiting") return <ReplyForm key={request.tier} request={request} />;
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-xl bg-accent p-4 text-accent-foreground">
+        <CheckCircle2 className="size-6" aria-hidden="true" />
+        <div className="min-w-0 space-y-1">
+          <p className="text-lg font-bold">
+            U përgjigjët: {request.replyOption ? REPLY_LABELS[request.replyOption].sq : ""}
+          </p>
+          {request.pickupTime && (
+            <p>
+              Ora {request.pickupTime}
+              {request.priceLek === null ? "" : ` · ${formatLek(request.priceLek)}`}
+            </p>
+          )}
+          {request.replySq && <p className="leading-relaxed">“{request.replySq}”</p>}
+        </div>
+      </div>
+      {request.status === "confirmed" && <WithdrawPickup request={request} />}
+    </div>
+  );
+}
+
+function RequestCard({
+  request,
+  fresh,
+  canAct,
+}: {
+  request: PickupRequest;
+  fresh: boolean;
+  canAct: boolean;
+}) {
   const arrival = arrivalParts(request.arrivalAt, "sq");
   const waiting = request.status === "waiting";
+  const responder = responderAt(request.tier, request);
+  const failure = request.tier > 1 ? lastFailure(request.history) : null;
   return (
     <li
       className={cn(
@@ -80,6 +165,26 @@ function RequestCard({ request, fresh }: { request: PickupRequest; fresh: boolea
           </span>
         )}
       </div>
+
+      <p className="flex flex-wrap items-center gap-2 text-base">
+        <span className="rounded-full bg-primary px-3 py-1 font-bold text-primary-foreground">
+          Shkalla {request.tier} nga 3
+        </span>
+        <span>
+          {TIER_LABELS[request.tier].sq}: <strong>{responderName(responder)}</strong>
+        </span>
+        {request.tier > 1 && <DemoBadge lang="sq" />}
+      </p>
+
+      {waiting && canAct && failure && (
+        <div className="rounded-xl bg-demo p-3 text-lg text-demo-foreground">
+          <p className="font-semibold">
+            Kjo kërkesë erdhi te ju si rezervë: {failure.who}{" "}
+            {failure.event === "withdrew" ? "nuk mund të vijë më" : "nuk mundi"}.
+          </p>
+          {failure.note_sq && <p className="mt-1">“{failure.note_sq}”</p>}
+        </div>
+      )}
 
       {waiting && request.remindedAt !== null && (
         <p className="rounded-xl bg-destructive/10 p-3 text-lg font-semibold text-destructive">
@@ -119,43 +224,33 @@ function RequestCard({ request, fresh }: { request: PickupRequest; fresh: boolea
         <p className="mt-1 text-lg leading-relaxed">{request.requestSq}</p>
       </div>
 
-      {waiting ? (
-        <ReplyForm request={request} />
-      ) : request.status === "cancelled" ? (
-        <CancelledNotice request={request} />
-      ) : (
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-xl bg-accent p-4 text-accent-foreground">
-          <CheckCircle2 className="size-6" aria-hidden="true" />
-          <div className="min-w-0 space-y-1">
-            <p className="text-lg font-bold">
-              U përgjigjët: {request.replyOption ? REPLY_LABELS[request.replyOption].sq : ""}
-            </p>
-            {request.pickupTime && (
-              <p>
-                Ora {request.pickupTime}
-                {request.priceLek === null ? "" : ` · ${formatLek(request.priceLek)}`}
-              </p>
-            )}
-            {request.replySq && <p className="leading-relaxed">“{request.replySq}”</p>}
-          </div>
-        </div>
-      )}
+      <CardState request={request} canAct={canAct} />
     </li>
   );
 }
 
 export function HostView({ guesthouses }: { guesthouses: Guesthouse[] }) {
   usePickupRealtime(null);
-  const [guesthouseId, setGuesthouseId] = useHostFilter(guesthouses.map((item) => item.id));
+  const [inbox, setInbox] = useHostFilter([...guesthouses.map((item) => item.id), DRIVER_INBOX]);
   const { data } = useSuspenseQuery(inboxQuery);
-  // A request that lands while the inbox is open is highlighted for a moment.
-  const fresh = useArrivals(data.map((request) => request.id));
+  // A request that lands, or moves to the next step, while the inbox is open is highlighted.
+  const fresh = useArrivals(data.map((request) => `${request.id}:${request.tier}`));
 
-  const requests = data.filter(
-    (request) => guesthouseId === null || request.guesthouse.id === guesthouseId,
-  );
-  const waiting = requests.filter((request) => request.status === "waiting");
-  const answered = requests.filter((request) => request.status !== "waiting");
+  // Each inbox shows its own requests plus those that reached it as a backup; only the one
+  // whose turn it is can answer. "Të gjitha" answers as whoever's turn it is.
+  const cards = data
+    .filter((request) => inbox === null || inboxesOf(request.tier, request).includes(inbox))
+    .map((request) => ({
+      request,
+      canAct: inbox === null || responderAt(request.tier, request).inbox === inbox,
+    }));
+  const waiting = cards.filter((card) => card.request.status === "waiting" && card.canAct);
+  const answered = cards.filter((card) => !(card.request.status === "waiting" && card.canAct));
+  const filters = [
+    { id: null, name: "Të gjitha" },
+    ...guesthouses,
+    { id: DRIVER_INBOX, name: "Shoferi i licencuar" },
+  ];
 
   return (
     <div lang="sq" className="space-y-6">
@@ -171,15 +266,15 @@ export function HostView({ guesthouses }: { guesthouses: Guesthouse[] }) {
           Bujtina juaj <DemoBadge lang="sq" />
         </p>
         <div role="group" aria-labelledby="host-filter" className="flex flex-wrap gap-2">
-          {[{ id: null, name: "Të gjitha" }, ...guesthouses].map((item) => (
+          {filters.map((item) => (
             <button
               key={item.id ?? "all"}
               type="button"
-              aria-pressed={guesthouseId === item.id}
-              onClick={() => setGuesthouseId(item.id)}
+              aria-pressed={inbox === item.id}
+              onClick={() => setInbox(item.id)}
               className={cn(
                 "min-h-12 rounded-full border-2 px-4 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
-                guesthouseId === item.id
+                inbox === item.id
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-card hover:border-stone",
               )}
@@ -203,8 +298,13 @@ export function HostView({ guesthouses }: { guesthouses: Guesthouse[] }) {
           </div>
         ) : (
           <ul className="space-y-4">
-            {waiting.map((request) => (
-              <RequestCard key={request.id} request={request} fresh={fresh.has(request.id)} />
+            {waiting.map(({ request, canAct }) => (
+              <RequestCard
+                key={request.id}
+                request={request}
+                canAct={canAct}
+                fresh={fresh.has(`${request.id}:${request.tier}`)}
+              />
             ))}
           </ul>
         )}
@@ -216,8 +316,13 @@ export function HostView({ guesthouses }: { guesthouses: Guesthouse[] }) {
             Të përgjigjura ({answered.length})
           </h2>
           <ul className="space-y-4">
-            {answered.map((request) => (
-              <RequestCard key={request.id} request={request} fresh={fresh.has(request.id)} />
+            {answered.map(({ request, canAct }) => (
+              <RequestCard
+                key={request.id}
+                request={request}
+                canAct={canAct}
+                fresh={fresh.has(`${request.id}:${request.tier}`)}
+              />
             ))}
           </ul>
         </section>

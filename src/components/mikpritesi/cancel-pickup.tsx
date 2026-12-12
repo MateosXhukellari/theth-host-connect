@@ -4,6 +4,7 @@ import { Ban, Loader2 } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { responderAt } from "@/lib/ladder";
 import type { PickupRequest } from "@/lib/pickup";
 import { cancelPickup } from "@/lib/pickup.functions";
 
@@ -27,7 +28,7 @@ export function CancelPickup({ request }: { request: PickupRequest }) {
     onError: () => setProblem("The pickup could not be cancelled. Please try again."),
   });
 
-  const host = request.guesthouse.hostName;
+  const host = responderAt(request.tier, request).name;
 
   return (
     <div className="space-y-2">

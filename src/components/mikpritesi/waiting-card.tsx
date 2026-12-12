@@ -5,8 +5,11 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
+import { lastFailure, responderAt, TIER_LABELS } from "@/lib/ladder";
 import {
   canRemind,
+  formatLek,
+  langAttrs,
   minutesSince,
   REMINDER_AFTER_MINUTES,
   routeHint,
@@ -104,7 +107,10 @@ export function WaitingCard({ request }: { request: PickupRequest }) {
   const now = useNow(20_000);
   const minutes = now === null ? null : minutesSince(request.createdAt, now);
   const overdue = minutes !== null && minutes >= REMINDER_AFTER_MINUTES;
-  const host = request.guesthouse.hostName;
+  const responder = responderAt(request.tier, request);
+  const host = responder.name;
+  const moved = request.tier > 1;
+  const failure = moved ? lastFailure(request.history) : null;
 
   return (
     <>
@@ -118,16 +124,49 @@ export function WaitingCard({ request }: { request: PickupRequest }) {
           </span>
           <div className="min-w-0">
             <h1 id="waiting-heading" className="text-2xl font-semibold">
-              Waiting for your host
+              {moved ? "Moved to the next option" : "Waiting for your host"}
             </h1>
             {minutes !== null && (
               <p className="text-sm font-medium text-muted-foreground">{sentAgo(minutes)}</p>
             )}
           </div>
         </div>
+        <p className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-primary px-3 py-1 text-sm font-bold text-primary-foreground">
+            Searching · option {request.tier} of 3
+          </span>
+          <span className="text-sm font-medium text-muted-foreground">
+            {TIER_LABELS[request.tier].en}
+          </span>
+          {moved && <DemoBadge />}
+        </p>
+        {failure && (
+          <div className="mt-3 rounded-xl bg-demo p-3 text-demo-foreground">
+            <p className="font-semibold">
+              {failure.who}{" "}
+              {failure.event === "withdrew" ? "can no longer come." : "can't do the pickup."} Your
+              request moved on by itself.
+            </p>
+            {failure.note && (
+              <>
+                <blockquote
+                  {...langAttrs(request.touristLang)}
+                  className="mt-1 text-base leading-relaxed"
+                >
+                  “{failure.note}”
+                </blockquote>
+                <p className="mt-1 text-xs">Translated from Albanian</p>
+              </>
+            )}
+          </div>
+        )}
         <p className="mt-3 text-muted-foreground">
-          {host} at {request.guesthouse.name} has your message. This page updates by itself as soon
-          as they answer.
+          {request.tier === 1 && `${host} at ${request.guesthouse.name} has your message.`}
+          {request.tier === 2 &&
+            `${host}${responder.place ? ` at ${responder.place}` : ""}, the neighbouring guesthouse, has your message now.`}
+          {request.tier === 3 &&
+            `${host}, a licensed local driver${request.driver ? ` with a fixed price of ${formatLek(request.driver.priceLek)}` : ""}, has your message now.`}{" "}
+          This page updates by itself as soon as they answer.
         </p>
         <p className="mt-3 rounded-xl bg-secondary p-3 text-sm text-secondary-foreground">
           Demo tip: switch to <strong>Host view</strong> at the top to answer as the host.

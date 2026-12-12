@@ -22,6 +22,7 @@ import {
 
 const base = {
   requestId: "a0000000-0000-4000-8000-000000000001",
+  tier: 1,
   meetingPoint: "Theth centre bus stop",
   pickupTime: "14:30",
   vehicle: "",

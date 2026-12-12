@@ -1,15 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { createRequestSchema, replySchema, resetSchema, voiceNoteSchema } from "./pickup";
+import { cancelPickupRequest, replyToPickupRequest, withdrawPickupRequest } from "./ladder.server";
 import {
-  cancelPickupRequest,
+  createRequestSchema,
+  replySchema,
+  resetSchema,
+  voiceNoteSchema,
+  withdrawSchema,
+} from "./pickup";
+import {
   createPickupRequest,
   fetchGuesthouses,
   fetchInbox,
   fetchRequest,
   remindHost,
-  replyToPickupRequest,
   resetDemoRequests,
   transcribeVoiceNote,
 } from "./pickup.server";
@@ -35,6 +40,10 @@ export const sendHostReply = createServerFn({ method: "POST" })
 export const cancelPickup = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ id: z.uuid() }).parse(data))
   .handler(async ({ data }) => cancelPickupRequest(data.id));
+
+export const withdrawPickup = createServerFn({ method: "POST" })
+  .inputValidator((data) => withdrawSchema.parse(data))
+  .handler(async ({ data }) => withdrawPickupRequest(data));
 
 export const sendReminder = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ id: z.uuid() }).parse(data))

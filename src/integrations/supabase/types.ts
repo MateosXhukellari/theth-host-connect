@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       guesthouses: {
         Row: {
+          backup_guesthouse_id: string | null
           created_at: string
           distance_km: number
           host_name: string
@@ -27,6 +28,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          backup_guesthouse_id?: string | null
           created_at?: string
           distance_km: number
           host_name: string
@@ -37,6 +39,7 @@ export type Database = {
           walking_minutes: number
         }
         Update: {
+          backup_guesthouse_id?: string | null
           created_at?: string
           distance_km?: number
           host_name?: string
@@ -45,6 +48,42 @@ export type Database = {
           sort_order?: number
           walking_hint?: string
           walking_minutes?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guesthouses_backup_guesthouse_id_fkey"
+            columns: ["backup_guesthouse_id"]
+            isOneToOne: false
+            referencedRelation: "guesthouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      licensed_drivers: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          price_lek: number
+          sort_order: number
+          vehicle: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          price_lek: number
+          sort_order?: number
+          vehicle: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          price_lek?: number
+          sort_order?: number
+          vehicle?: string
         }
         Relationships: []
       }
@@ -70,6 +109,8 @@ export type Database = {
           request_en: string
           request_sq: string
           status: string
+          tier: number
+          tier_history: NonNullable<Json>
           tourist_lang: string
           vehicle: string | null
         }
@@ -95,6 +136,8 @@ export type Database = {
           request_en: string
           request_sq: string
           status?: string
+          tier?: number
+          tier_history?: NonNullable<Json>
           tourist_lang?: string
           vehicle?: string | null
         }
@@ -119,6 +162,8 @@ export type Database = {
           request_en?: string
           request_sq?: string
           status?: string
+          tier?: number
+          tier_history?: NonNullable<Json>
           tourist_lang?: string
           vehicle?: string | null
         }
