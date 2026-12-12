@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Car, Handshake, UserCheck } from "lucide-react";
+import { ArrowLeft, Car, Handshake, MessageCircle, UserCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { DemoBadge } from "@/components/mikpritesi/brand";
@@ -96,10 +96,19 @@ function About() {
 
       <section className="space-y-3">
         <h2 className="text-2xl font-semibold">Where AI helps</h2>
-        <p className="leading-relaxed text-muted-foreground">
-          It writes the guest's request as a short, polite message in Albanian, and translates the
-          host's reply into English. The host's words stay the host's: translated, not rewritten.
-        </p>
+        <ul className="space-y-3">
+          <Option icon={<MessageCircle />} title="Travel concierge">
+            A chat-based guide that knows Theth — trails, bus schedules, what to pack, how the
+            pickup works. Tap the chat bubble on the main screen to try it.
+          </Option>
+          <li className="rounded-2xl border border-border bg-card p-4">
+            <p className="leading-relaxed text-muted-foreground">
+              AI also writes the guest's pickup request as a short, polite message in Albanian, and
+              translates the host's reply back. The host's words stay the host's: translated, not
+              rewritten.
+            </p>
+          </li>
+        </ul>
       </section>
 
       <section className="space-y-3 rounded-2xl border-2 border-primary bg-card p-5 shadow-card">
