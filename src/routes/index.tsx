@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { DemoStage } from "@/components/mikpritesi/demo-stage";
 import { HostView } from "@/components/mikpritesi/host-view";
+import { TouristChat } from "@/components/mikpritesi/tourist-chat";
 import { TouristView } from "@/components/mikpritesi/tourist-view";
 import { ViewToggle } from "@/components/mikpritesi/view-toggle";
 import {
@@ -70,6 +71,8 @@ function Index() {
   );
   const host = <HostView guesthouses={guesthouses} />;
 
+  const showChat = mode === "tourist" || mode === "demo";
+
   return (
     <>
       <ViewToggle view={mode} />
@@ -77,6 +80,13 @@ function Index() {
         <DemoStage tourist={tourist} host={host} />
       ) : (
         <main className="mx-auto max-w-xl px-4 py-6">{mode === "host" ? host : tourist}</main>
+      )}
+      {showChat && (
+        <TouristChat
+          guesthouses={guesthouses}
+          hasActiveRequest={isRequestId(request)}
+          requestStatus={isRequestId(request) ? "active" : undefined}
+        />
       )}
     </>
   );
