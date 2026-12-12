@@ -1,23 +1,113 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { z } from "zod";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
-export const Route = createFileRoute("/")({
-  component: Index,
+import { HostView } from "@/components/mikpritesi/host-view";
+import { TouristView } from "@/components/mikpritesi/tourist-view";
+import { ViewToggle } from "@/components/mikpritesi/view-toggle";
+import {
+  guesthousesQuery,
+  inboxQuery,
+  isRequestId,
+  pickupRequestQuery,
+} from "@/lib/pickup-queries";
+
+const searchSchema = z.object({
+  view: z.string().default("tourist").catch("tourist"),
+  request: z.string().optional(),
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+const title = "Mikpritësi — Your host gets you there";
+const description =
+  "Arriving by bus in Theth? Ask your guesthouse host to organise the last kilometres: their own pickup, a licensed local driver, or a neighbour already making the trip.";
+
+export const Route = createFileRoute("/")({
+  validateSearch: searchSchema,
+  loaderDeps: ({ search }) => ({ view: search.view, request: search.request }),
+  loader: async ({ context, deps }) => {
+    await Promise.all([
+      context.queryClient.ensureQueryData(guesthousesQuery),
+      isRequestId(deps.request)
+        ? context.queryClient.ensureQueryData(pickupRequestQuery(deps.request))
+        : null,
+      deps.view === "host" ? context.queryClient.ensureQueryData(inboxQuery) : null,
+    ]);
+  },
+  head: () => ({
+    meta: [
+      { title },
+      { name: "description", content: description },
+      { property: "og:title", content: title },
+      { property: "og:description", content: description },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Index,
+  errorComponent: IndexError,
+  notFoundComponent: IndexNotFound,
+});
+
 function Index() {
+  const { view, request } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { data: guesthouses } = useSuspenseQuery(guesthousesQuery);
+  const isHost = view === "host";
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <>
+      <ViewToggle view={isHost ? "host" : "tourist"} />
+      <main className="mx-auto max-w-xl px-4 py-6">
+        {isHost ? (
+          <HostView guesthouses={guesthouses} />
+        ) : (
+          <TouristView
+            guesthouses={guesthouses}
+            requestId={request}
+            onCreated={(id) => {
+              void navigate({ to: ".", search: (prev) => ({ ...prev, request: id }) });
+            }}
+            onReset={() => {
+              void navigate({ to: ".", search: (prev) => ({ view: prev.view }) });
+            }}
+          />
+        )}
+      </main>
+    </>
+  );
+}
+
+function IndexError({ error, reset }: ErrorComponentProps) {
+  const router = useRouter();
+  console.error(error);
+  return (
+    <main className="mx-auto max-w-xl px-4 py-12 text-center">
+      <h1 className="text-2xl font-semibold">Mikpritësi didn't load</h1>
+      <p className="mt-2 text-muted-foreground">Check your connection and try again.</p>
+      <button
+        type="button"
+        onClick={() => {
+          void router.invalidate();
+          reset();
+        }}
+        className="mt-6 inline-flex min-h-14 items-center rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground hover:bg-primary-deep"
+      >
+        Try again
+      </button>
+    </main>
+  );
+}
+
+function IndexNotFound() {
+  return (
+    <main className="mx-auto max-w-xl px-4 py-12 text-center">
+      <h1 className="text-2xl font-semibold">Nothing here</h1>
+      <Link
+        to="/"
+        className="mt-4 inline-block font-medium text-primary underline underline-offset-4"
+      >
+        Back to Mikpritësi
+      </Link>
+    </main>
   );
 }

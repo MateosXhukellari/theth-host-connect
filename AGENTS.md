@@ -45,3 +45,16 @@ Common findings:
   handler.
 - Component defined inside a component: move it to module level.
 - File over 600 lines: move a component, hook or helper into its own file.
+
+## Mikpritësi architecture
+
+- Pickup data is read with the anonymous read-only client and written only in
+  `src/lib/pickup.server.ts` (service client, zod-validated server functions): the demo has no
+  sign-in, so the tables allow public SELECT and no direct public writes.
+- All AI calls live in `src/lib/pickup.server.ts` and go through `streamResponse` with a strict
+  JSON schema: prompts stay on the server and one helper owns error handling.
+- Shared rules (reply options, price wording, date formatting, zod schemas) live in
+  `src/lib/pickup.ts` so both views and the server agree; tests are in `src/test/pickup.test.ts`.
+- Tourist UI is English, host UI is Albanian (`lang="sq"`); tourist-facing fields the host types
+  (meeting point, vehicle) are stored in English after translation.
+- View and active request live in the URL (`?view=`, `?request=`) so two tabs can demo both sides.

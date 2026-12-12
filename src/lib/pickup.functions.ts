@@ -1,0 +1,29 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import { createRequestSchema, replySchema } from "./pickup";
+import {
+  createPickupRequest,
+  fetchGuesthouses,
+  fetchInbox,
+  fetchRequest,
+  replyToPickupRequest,
+} from "./pickup.server";
+
+export const getGuesthouses = createServerFn({ method: "GET" }).handler(async () =>
+  fetchGuesthouses(),
+);
+
+export const getPickupRequest = createServerFn({ method: "GET" })
+  .inputValidator((data) => z.object({ id: z.uuid() }).parse(data))
+  .handler(async ({ data }) => fetchRequest(data.id));
+
+export const getInbox = createServerFn({ method: "GET" }).handler(async () => fetchInbox());
+
+export const askHost = createServerFn({ method: "POST" })
+  .inputValidator((data) => createRequestSchema.parse(data))
+  .handler(async ({ data }) => createPickupRequest(data));
+
+export const sendHostReply = createServerFn({ method: "POST" })
+  .inputValidator((data) => replySchema.parse(data))
+  .handler(async ({ data }) => replyToPickupRequest(data));
