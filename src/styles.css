@@ -202,7 +202,6 @@
     text-wrap: balance;
   }
 
-  /* Smooth transitions on interactive elements */
   button,
   a,
   input,
@@ -217,7 +216,6 @@
     transform: scale(0.98);
   }
 
-  /* Polished scrollbars in demo phone frames */
   [data-phone-frame] {
     scrollbar-width: thin;
     scrollbar-color: oklch(0.62 0.018 80 / 0.4) transparent;
@@ -236,7 +234,6 @@
     border-radius: 4px;
   }
 
-  /* Better focus-visible for keyboard navigation */
   :focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;

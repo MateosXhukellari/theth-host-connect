@@ -46,6 +46,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
+        <div className="mx-auto mb-6 flex size-16 items-center justify-center rounded-full bg-secondary">
+          <span className="font-display text-2xl text-muted-foreground" aria-hidden="true">!</span>
+        </div>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           This page didn't load
         </h1>
